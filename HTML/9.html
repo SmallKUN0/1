@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Cyber Hex Mirror Maze</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #000;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #c {
+    display: block; width: 100%; height: 100%;
+    touch-action: none; cursor: grab;
+    image-rendering: pixelated;
+  }
+  #c:active { cursor: grabbing; }
+
+  #stick {
+    position: fixed; left: 22px; bottom: 22px;
+    width: 118px; height: 118px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(120,200,255,0.07), rgba(120,200,255,0.02));
+    border: 1px solid rgba(140,210,255,0.22);
+    box-shadow: 0 0 22px rgba(80,180,255,0.10) inset;
+    touch-action: none; z-index: 10;
+  }
+  #stickKnob {
+    position: absolute; left: 50%; top: 50%;
+    width: 46px; height: 46px; margin: -23px 0 0 -23px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(210,240,255,0.55), rgba(90,170,240,0.28));
+    border: 1px solid rgba(180,225,255,0.6);
+    box-shadow: 0 0 14px rgba(120,200,255,0.45);
+    pointer-events: none;
+    transform: translate(0,0);
+  }
+  #hint {
+    position: fixed; left: 50%; top: 14px; transform: translateX(-50%);
+    color: rgba(160,210,255,0.55); font-size: 12px; letter-spacing: 1px;
+    pointer-events: none; z-index: 10; white-space: nowrap;
+    text-shadow: 0 0 8px rgba(80,160,255,0.5);
+  }
+  #err {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    color: #9cf; font-size: 15px; text-align: center; padding: 24px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="stick"><div id="stickKnob"></div></div>
+<div id="hint">WASD / 摇杆移动 · 按住拖动旋转视角 · 动态迷宫</div>
+<div id="err">WebGL2 不可用，请更换浏览器</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   0. 基础数学
+   ============================================================ */
+const M4 = {
+  create() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); },
+  perspective(out, fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy / 2);
+    const nf = 1 / (near - far);
+    out[0]=f/aspect; out[1]=0; out[2]=0; out[3]=0;
+    out[4]=0; out[5]=f; out[6]=0; out[7]=0;
+    out[8]=0; out[9]=0; out[10]=(far+near)*nf; out[11]=-1;
+    out[12]=0; out[13]=0; out[14]=2*far*near*nf; out[15]=0;
+    return out;
+  },
+  lookAt(out, eye, center, up) {
+    let zx = eye[0]-center[0], zy = eye[1]-center[1], zz = eye[2]-center[2];
+    let l = Math.hypot(zx,zy,zz) || 1;
+    zx/=l; zy/=l; zz/=l;
+    let xx = up[1]*zz - up[2]*zy;
+    let xy = up[2]*zx - up[0]*zz;
+    let xz = up[0]*zy - up[1]*zx;
+    l = Math.hypot(xx,xy,xz) || 1;
+    xx/=l; xy/=l; xz/=l;
+    const yx = zy*xz - zz*xy;
+    const yy = zz*xx - zx*xz;
+    const yz = zx*xy - zy*xx;
+    out[0]=xx; out[1]=yx; out[2]=zx; out[3]=0;
+    out[4]=xy; out[5]=yy; out[6]=zy; out[7]=0;
+    out[8]=xz; out[9]=yz; out[10]=zz; out[11]=0;
+    out[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+    out[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+    out[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+    out[15]=1;
+    return out;
+  },
+  multiply(out, a, b) {
+    for (let i = 0; i < 4; i++) {
+      const b0=b[i*4], b1=b[i*4+1], b2=b[i*4+2], b3=b[i*4+3];
+      out[i*4+0] = a[0]*b0 + a[4]*b1 + a[8]*b2 + a[12]*b3;
+      out[i*4+1] = a[1]*b0 + a[5]*b1 + a[9]*b2 + a[13]*b3;
+      out[i*4+2] = a[2]*b0 + a[6]*b1 + a[10]*b2 + a[14]*b3;
+      out[i*4+3] = a[3]*b0 + a[7]*b1 + a[11]*b2 + a[15]*b3;
+    }
+    return out;
+  }
+};
+
+/* ============================================================
+   1. 哈希 / 随机
+   ============================================================ */
+function hashInt(x, y, s) {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = (h ^ (h >>> 16)) >>> 0;
+  return h;
+}
+function hashFloat(x, y, s) {
+  return hashInt(x, y, s) / 4294967296;
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ============================================================
+   2. 六边形网格常量
+   ============================================================ */
+const HEX_SIZE   = 3.0;
+const HEX_RIN    = HEX_SIZE * Math.sqrt(3)/2;
+const WALL_H     = 5.0;
+const WALL_T     = 0.40;
+const BLOCK_N    = 6;
+const RENDER_R   = 50.0;
+const MAX_DIST   = 45.0;
+const EYE_H      = 1.7;
+const PLAYER_RAD = 0.55;
+const MOVE_SPEED = 7.0;
+
+/* ---- 屏幕整体分辨率缩放系数 ---- */
+const RENDER_SCALE = 0.72;
+
+const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+
+/* 动态迷宫参数 */
+const VISIBLE_RADIUS = 5;
+const REFLECT_RADIUS = 8;
+const DYNAMIC_INTERVAL = 3.0;
+
+let SEED = (Math.random() * 0xFFFFFFFF) >>> 0;
+let dynamicSeed = (Math.random() * 0xFFFFFFFF) >>> 0;
+
+/* ============================================================
+   3. WebGL 初始化
+   ============================================================ */
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', {
+  antialias: false, alpha: false, depth: true,
+  powerPreference: 'high-performance', preserveDrawingBuffer: false
+});
+if (!gl) {
+  document.getElementById('err').style.display = 'flex';
+  throw new Error('WebGL2 unavailable');
+}
+
+try { gl.enable(gl.TEXTURE_CUBE_MAP_SEAMLESS); } catch (_) {}
+
+function compileShader(type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    console.error(gl.getShaderInfoLog(sh), src);
+    throw new Error('shader compile failed');
+  }
+  return sh;
+}
+function makeProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(p));
+    throw new Error('program link failed');
+  }
+  const u = {}, a = {};
+  const nu = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < nu; i++) {
+    const info = gl.getActiveUniform(p, i);
+    u[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  const na = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES);
+  for (let i = 0; i < na; i++) {
+    const info = gl.getActiveAttrib(p, i);
+    a[info.name] = gl.getAttribLocation(p, info.name);
+  }
+  return { program: p, u, a };
+}
+
+/* ============================================================
+   4. 着色器
+   ============================================================ */
+
+const SCENE_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in float aType;
+uniform mat4 uViewProj;
+out vec3 vWorldPos;
+out vec3 vNormal;
+out float vType;
+void main() {
+  vWorldPos = aPos;
+  vNormal = aNormal;
+  vType = aType;
+  gl_Position = uViewProj * vec4(aPos, 1.0);
+}`;
+
+const SCENE_FS = `#version 300 es
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vNormal;
+in float vType;
+uniform vec3  uCamPos;
+uniform samplerCube uCube;
+uniform int   uCubeMode;
+uniform float uMaxDist;
+uniform float uTime;
+out vec4 fragColor;
+
+void hexTile(vec2 p, out vec2 hexID, out vec2 local) {
+  const vec2 s = vec2(1.0, 1.7320508);
+  vec4 hC = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
+  vec4 h = vec4(p - hC.xy * s, p - (hC.zw + 0.5) * s);
+  if (dot(h.xy, h.xy) < dot(h.zw, h.zw)) {
+    hexID = hC.xy;
+    local = h.xy;
+  } else {
+    hexID = hC.zw + 0.5;
+    local = h.zw;
+  }
+}
+
+float hexEdge(vec2 p) {
+  float r = 0.4330127;
+  float d1 = r - abs(dot(p, vec2(0.8660254, 0.5)));
+  float d2 = r - abs(p.y);
+  float d3 = r - abs(dot(p, vec2(-0.8660254, 0.5)));
+  return min(min(d1, d2), d3);
+}
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+vec3 glowPalette(float r) {
+  vec3 c1 = vec3(0.90, 0.25, 0.35);
+  vec3 c2 = vec3(0.25, 0.80, 0.95);
+  vec3 c3 = vec3(0.95, 0.75, 0.15);
+  vec3 c4 = vec3(0.55, 0.20, 0.90);
+  vec3 c5 = vec3(0.20, 0.95, 0.55);
+  vec3 c6 = vec3(0.95, 0.45, 0.15);
+  vec3 c7 = vec3(0.15, 0.35, 0.95);
+  vec3 c8 = vec3(0.90, 0.30, 0.80);
+
+  float t = r * 7.0;
+  int i = int(floor(t));
+  float f = fract(t);
+  f = f * f * (3.0 - 2.0 * f);
+
+  vec3 cols[8];
+  cols[0] = c1; cols[1] = c2; cols[2] = c3; cols[3] = c4;
+  cols[4] = c5; cols[5] = c6; cols[6] = c7; cols[7] = c8;
+
+  i = clamp(i, 0, 6);
+  return mix(cols[i], cols[i+1], f);
+}
+
+vec3 honeycombColor(vec2 uv, float fogDist) {
+  vec2 p = uv * 0.8;
+  vec2 hexID, local;
+  hexTile(p, hexID, local);
+
+  float r = hash21(hexID + 31.4159);
+  vec3 glowCol = glowPalette(r);
+
+  float dEdge = hexEdge(local);
+  float edgeGlow = smoothstep(0.0, 0.08, dEdge) * smoothstep(0.12, 0.08, dEdge);
+  float centerPulse = 0.85 + 0.15 * sin(uTime * 2.0 + r * 6.28318);
+  float glowIntensity = 1.2 + edgeGlow * 0.8;
+  vec3 col = glowCol * glowIntensity * centerPulse;
+
+  vec2 neighborOffsets[6];
+  neighborOffsets[0] = vec2(1.0, 0.0);
+  neighborOffsets[1] = vec2(0.5, 0.8660254);
+  neighborOffsets[2] = vec2(-0.5, 0.8660254);
+  neighborOffsets[3] = vec2(-1.0, 0.0);
+  neighborOffsets[4] = vec2(-0.5, -0.8660254);
+  neighborOffsets[5] = vec2(0.5, -0.8660254);
+
+  vec3 neighborBlend = vec3(0.0);
+  float totalWeight = 0.0;
+  for (int i = 0; i < 6; i++) {
+    vec2 nID = hexID + neighborOffsets[i];
+    float nr = hash21(nID + 31.4159);
+    vec3 nCol = glowPalette(nr);
+    float w = 1.0 / (1.0 + length(local - neighborOffsets[i] * 0.8660254));
+    neighborBlend += nCol * w;
+    totalWeight += w;
+  }
+  neighborBlend /= totalWeight;
+
+  float centerDist = length(local) * 1.5;
+  float blendFactor = smoothstep(0.0, 0.5, centerDist) * 0.6;
+  col = mix(col, neighborBlend * 0.7, blendFactor);
+
+  float fogFactor = exp(-fogDist * fogDist);
+  vec3 fogColLocal = glowCol * 0.3;
+  col = mix(fogColLocal, col, fogFactor);
+  return col;
+}
+
+void main() {
+  vec3  V    = normalize(uCamPos - vWorldPos);
+  float dist = length(uCamPos - vWorldPos);
+  vec3  col;
+
+  if (vType < 0.5) {
+    /* ===== 镜面墙 ===== */
+    vec3 N = normalize(vNormal);
+    vec3 R = reflect(-V, N);
+    vec3 env = texture(uCube, R).rgb;
+    float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+
+    if (uCubeMode == 1) {
+      col = env * (0.82 + 0.28 * fres) + vec3(0.008, 0.012, 0.018);
+    } else {
+      col = env * (0.88 + 0.32 * fres) + vec3(0.015, 0.022, 0.032);
+    }
+  } else if (vType < 1.5) {
+    /* ===== 镜面地板/天花板（全部为镜面） ===== */
+    vec3 N = normalize(vNormal);
+    vec3 R = reflect(-V, N);
+    vec3 env = texture(uCube, R).rgb;
+    float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+    vec3 mcol = env * (0.80 + 0.30 * fres) + vec3(0.010, 0.016, 0.024);
+
+    /* 保留六边形边缘发光细线，增强蜂巢镜面感 */
+    vec2 p = vWorldPos.xz * 0.8;
+    vec2 hexID, local;
+    hexTile(p, hexID, local);
+    float dEdge = hexEdge(local);
+    float edgeGlow = smoothstep(0.0, 0.08, dEdge) * smoothstep(0.12, 0.08, dEdge);
+    float r = hash21(hexID + 31.4159);
+    vec3 glowCol = glowPalette(r);
+    mcol += glowCol * edgeGlow * 0.45;
+
+    col = mcol;
+  } else if (vType < 2.5) {
+    /* ===== 灯带（自发光） ===== */
+    col = vec3(1.0, 0.98, 0.94) * 1.05;
+  } else {
+    /* ===== 非镜面墙面：蜂巢发光纹理 ===== */
+    vec3 N = normalize(vNormal);
+    vec2 uv;
+    if (abs(N.y) > 0.5) {
+      uv = vWorldPos.xz;
+    } else {
+      vec3 t1 = cross(N, vec3(0.0, 1.0, 0.0));
+      if (dot(t1, t1) < 1e-6) t1 = vec3(1.0, 0.0, 0.0);
+      t1 = normalize(t1);
+      uv = vec2(dot(vWorldPos, t1), vWorldPos.y);
+    }
+    col = honeycombColor(uv, dist * 0.15);
+  }
+
+  float t = clamp(dist / uMaxDist, 0.0, 1.0);
+  float f = smoothstep(0.0, 1.0, t);
+  vec3  fogCol = mix(vec3(0.42, 0.45, 0.50), vec3(0.0), smoothstep(0.15, 0.88, t));
+
+  if (vType > 0.5 && vType < 1.5) {
+    col = mix(col, fogCol * 0.3, f * 0.3);
+  } else {
+    col = mix(col, fogCol, f);
+    col = mix(col, vec3(0.30, 0.33, 0.37), 0.045);
+  }
+
+  fragColor = vec4(col, 1.0);
+}`;
+
+const QUAD_VS = `#version 300 es
+layout(location=0) in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+const BLOOM_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+out vec4 fragColor;
+void main() {
+  vec3 c = texture(uTex, vUv).rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float k = smoothstep(0.25, 0.75, l);
+  fragColor = vec4(c * k, 1.0);
+}`;
+
+const BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+out vec4 fragColor;
+void main() {
+  vec3 sum = vec3(0.0);
+  sum += texture(uTex, vUv - uDir * 4.0).rgb * 0.0162;
+  sum += texture(uTex, vUv - uDir * 3.0).rgb * 0.0540;
+  sum += texture(uTex, vUv - uDir * 2.0).rgb * 0.1216;
+  sum += texture(uTex, vUv - uDir * 1.0).rgb * 0.1945;
+  sum += texture(uTex, vUv).rgb               * 0.2270;
+  sum += texture(uTex, vUv + uDir * 1.0).rgb * 0.1945;
+  sum += texture(uTex, vUv + uDir * 2.0).rgb * 0.1216;
+  sum += texture(uTex, vUv + uDir * 3.0).rgb * 0.0540;
+  sum += texture(uTex, vUv + uDir * 4.0).rgb * 0.0162;
+  fragColor = vec4(sum, 1.0);
+}`;
+
+const COMPOSE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform sampler2D uHist;
+uniform float uKeep;
+out vec4 fragColor;
+void main() {
+  vec3 scene = texture(uScene, vUv).rgb;
+  vec3 bloom = texture(uBloom, vUv).rgb;
+  vec3 col   = scene + bloom * 1.2;
+  vec3 hist = texture(uHist, vUv).rgb;
+  col = mix(col, hist, uKeep);
+  col = pow(max(col, 0.0), vec3(0.88));
+  vec2 q = vUv - 0.5;
+  float vig = 1.0 - dot(q, q) * 1.15;
+  col *= clamp(vig, 0.0, 1.0);
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+const progScene   = makeProgram(SCENE_VS,  SCENE_FS);
+const progBloom   = makeProgram(QUAD_VS,   BLOOM_FS);
+const progBlur    = makeProgram(QUAD_VS,   BLUR_FS);
+const progCompose = makeProgram(QUAD_VS,   COMPOSE_FS);
+
+const quadVAO = gl.createVertexArray();
+{
+  const buf = gl.createBuffer();
+  gl.bindVertexArray(quadVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1,-1, 1,-1, -1,1, 1,1
+  ]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+}
+
+/* ============================================================
+   5. 六边形迷宫生成（区块式）- 支持动态种子
+   ============================================================ */
+const blockCache = new Map();
+const dynamicBlockCache = new Map();
+let blockCacheOrder = [];
+let dynamicBlockCacheOrder = [];
+
+function generateBlock(bq, br, seed) {
+  const N = BLOCK_N, n = N * N;
+  const openMask = new Uint8Array(n);
+  const visited  = new Uint8Array(n);
+  const rnd = mulberry32(hashInt(bq, br, seed ^ 0x9E3779B9));
+
+  const startIdx = (rnd() * n) | 0;
+  visited[startIdx] = 1;
+
+  const cand = [];
+  function pushNeighbors(idx) {
+    const lq = idx % N, lr = (idx / N) | 0;
+    for (let d = 0; d < 6; d++) {
+      const nq = lq + DIRS[d][0], nr = lr + DIRS[d][1];
+      if (nq < 0 || nq >= N || nr < 0 || nr >= N) continue;
+      cand.push(idx, d);
+    }
+  }
+  pushNeighbors(startIdx);
+
+  while (cand.length > 0) {
+    const count = cand.length >> 1;
+    const pick = (rnd() * count) | 0;
+    const from = cand[pick * 2], d = cand[pick * 2 + 1];
+    const lastI = cand.length - 2;
+    cand[pick * 2]     = cand[lastI];
+    cand[pick * 2 + 1] = cand[lastI + 1];
+    cand.length -= 2;
+
+    const lq = from % N, lr = (from / N) | 0;
+    const nq = lq + DIRS[d][0], nr = lr + DIRS[d][1];
+    if (nq < 0 || nq >= N || nr < 0 || nr >= N) continue;
+    const toIdx = nr * N + nq;
+    if (visited[toIdx]) continue;
+
+    visited[toIdx] = 1;
+    openMask[from]  |= (1 << d);
+    openMask[toIdx] |= (1 << ((d + 3) % 6));
+    pushNeighbors(toIdx);
+  }
+
+  for (let i = 0; i < n; i++) {
+    const lq = i % N, lr = (i / N) | 0;
+    for (let d = 0; d < 6; d++) {
+      if (openMask[i] & (1 << d)) continue;
+      const nq = lq + DIRS[d][0], nr = lr + DIRS[d][1];
+      if (nq < 0 || nq >= N || nr < 0 || nr >= N) continue;
+      if (rnd() < 0.03) {
+        openMask[i] |= (1 << d);
+        openMask[nr * N + nq] |= (1 << ((d + 3) % 6));
+      }
+    }
+  }
+  return openMask;
+}
+
+function getBlockSeed(bq, br, isVisible, isReflectable) {
+  if (isVisible || isReflectable) {
+    return SEED;
+  } else {
+    return dynamicSeed;
+  }
+}
+
+function getBlock(bq, br, seed) {
+  const key = bq + ',' + br;
+
+  const isDyn = (seed !== SEED);
+  const cache = isDyn ? dynamicBlockCache : blockCache;
+  const order = isDyn ? dynamicBlockCacheOrder : blockCacheOrder;
+
+  let blk = cache.get(key);
+  if (blk) return blk;
+
+  blk = generateBlock(bq, br, seed);
+  cache.set(key, blk);
+  order.push(key);
+
+  const maxSize = isDyn ? 200 : 600;
+  if (order.length > maxSize) {
+    const old = order.shift();
+    cache.delete(old);
+  }
+  return blk;
+}
+
+function crossBlockOpen(q, r, d, seed) {
+  const nq = q + DIRS[d][0], nr = r + DIRS[d][1];
+  let k1, k2, dd;
+  if (q < nq || (q === nq && r < nr)) { k1 = q; k2 = r; dd = d; }
+  else { k1 = nq; k2 = nr; dd = (d + 3) % 6; }
+  return hashFloat(k1 * 7 + dd * 131 + 17, k2 * 3 - dd * 29, seed ^ 0x51ED27) < 0.25;
+}
+
+function isBlockVisible(bq, br, camQ, camR) {
+  const dq = bq - camQ;
+  const dr = br - camR;
+  const dist = (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+  return dist <= VISIBLE_RADIUS;
+}
+
+function isBlockReflectable(bq, br, camQ, camR) {
+  const dq = bq - camQ;
+  const dr = br - camR;
+  const dist = (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+  return dist <= REFLECT_RADIUS;
+}
+
+function isOpen(q, r, d, camQ, camR) {
+  const nq = q + DIRS[d][0], nr = r + DIRS[d][1];
+  const bq  = Math.floor(q / BLOCK_N),  br  = Math.floor(r / BLOCK_N);
+  const nbq = Math.floor(nq / BLOCK_N), nbr = Math.floor(nr / BLOCK_N);
+
+  const visible = isBlockVisible(bq, br, camQ, camR);
+  const reflectable = isBlockReflectable(bq, br, camQ, camR);
+  const seed = getBlockSeed(bq, br, visible, reflectable);
+
+  if (bq === nbq && br === nbr) {
+    const blk = getBlock(bq, br, seed);
+    const lq = q - bq * BLOCK_N, lr = r - br * BLOCK_N;
+    return (blk[lr * BLOCK_N + lq] & (1 << d)) !== 0;
+  }
+
+  return crossBlockOpen(q, r, d, seed);
+}
+
+/* ============================================================
+   6. 世界 ↔ 六边形
+   ============================================================ */
+function hexCenter(q, r) {
+  return [
+    HEX_SIZE * 1.5 * q,
+    HEX_SIZE * Math.sqrt(3) * (r + q * 0.5)
+  ];
+}
+
+function worldToHex(x, z) {
+  const q = (2 / 3 * x) / HEX_SIZE;
+  const r = (-1 / 3 * x + Math.sqrt(3) / 3 * z) / HEX_SIZE;
+  const s = -q - r;
+  let rq = Math.round(q), rr = Math.round(r), rs = Math.round(s);
+  const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s);
+  if (dq > dr && dq > ds) rq = -rr - rs;
+  else if (dr > ds) rr = -rq - rs;
+  return [rq, rr];
+}
+
+/* ============================================================
+   7. 几何体
+   ============================================================ */
+let geomVAO = null, geomVBO = null, geomIBO = null;
+let geomIndexCount = 0;
+
+function uploadGeometry(verts, inds) {
+  if (!geomVAO) {
+    geomVAO = gl.createVertexArray();
+    geomVBO = gl.createBuffer();
+    geomIBO = gl.createBuffer();
+  }
+  gl.bindVertexArray(geomVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, geomVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geomIBO);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, inds, gl.DYNAMIC_DRAW);
+  gl.bindVertexArray(null);
+  geomIndexCount = inds.length;
+}
+
+const MIRROR_OVERLAP = 1.08;
+const MIRROR_THICKNESS_SCALE = 1.6;
+
+function buildSceneGeometry(playerX, playerZ, pq, pr) {
+  const V = [];
+  const I = [];
+
+  function addQuad(p0, p1, p2, p3, nx, ny, nz, type) {
+    const b = V.length / 7;
+    V.push(p0[0], p0[1], p0[2], nx, ny, nz, type);
+    V.push(p1[0], p1[1], p1[2], nx, ny, nz, type);
+    V.push(p2[0], p2[1], p2[2], nx, ny, nz, type);
+    V.push(p3[0], p3[1], p3[2], nx, ny, nz, type);
+    I.push(b, b+1, b+2, b, b+2, b+3);
+  }
+
+  const FR = 100;
+  {
+    const x0 = playerX - FR, x1 = playerX + FR;
+    const z0 = playerZ - FR, z1 = playerZ + FR;
+    addQuad([x0,0,z0],[x0,0,z1],[x1,0,z1],[x1,0,z0], 0,1,0, 1);
+    addQuad([x0,WALL_H,z0],[x1,WALL_H,z0],[x1,WALL_H,z1],[x0,WALL_H,z1], 0,-1,0, 1);
+  }
+
+  const RR2 = RENDER_R * RENDER_R;
+  const D = Math.ceil(RENDER_R / (HEX_SIZE * Math.sqrt(3))) + 3;
+  const halfL = HEX_SIZE * 0.5;
+  const ht = WALL_T * 0.5;
+  const visHt = ht * MIRROR_THICKNESS_SCALE;
+  const H = WALL_H;
+
+  for (let dq = -D; dq <= D; dq++) {
+    const drMin = Math.max(-D, -dq - D);
+    const drMax = Math.min(D, -dq + D);
+    for (let dr = drMin; dr <= drMax; dr++) {
+      const q = pq + dq;
+      const r = pr + dr;
+      const [cx, cz] = hexCenter(q, r);
+
+      for (let d = 0; d < 6; d++) {
+        const th = (30 + 60 * d) * Math.PI / 180;
+        const nx = Math.cos(th), nz = Math.sin(th);
+        const mx = cx + HEX_RIN * nx;
+        const mz = cz + HEX_RIN * nz;
+
+        const ddx = playerX - mx, ddz = playerZ - mz;
+        if (ddx * ddx + ddz * ddz > RR2) continue;
+
+        if (isOpen(q, r, d, pq, pr)) continue;
+
+        /* 每面物理墙只生成一次：仅在字典序较小的一侧生成，避免镜面/非镜面墙体重叠造成深度冲突 */
+        const nq = q + DIRS[d][0], nr = r + DIRS[d][1];
+        if (!(q < nq || (q === nq && r < nr))) continue;
+
+        const ex = -nz, ez = nx;
+        const extL = halfL * MIRROR_OVERLAP;
+        const p1x = mx + ex * extL, p1z = mz + ez * extL;
+        const p2x = mx - ex * extL, p2z = mz - ez * extL;
+
+        const saltBase = q * 131 + r * 977 + d * 37;
+        /* 较少的墙面变为非镜面墙面（type 3） */
+        const wallType = hashFloat(saltBase, 7, SEED ^ 0x5A5A) < 0.12 ? 3 : 0;
+
+        addQuad(
+          [p1x + nx*visHt, 0, p1z + nz*visHt],
+          [p2x + nx*visHt, 0, p2z + nz*visHt],
+          [p2x + nx*visHt, H, p2z + nz*visHt],
+          [p1x + nx*visHt, H, p1z + nz*visHt],
+          nx, 0, nz, wallType);
+        addQuad(
+          [p1x - nx*visHt, 0, p1z - nz*visHt],
+          [p1x - nx*visHt, H, p1z - nz*visHt],
+          [p2x - nx*visHt, H, p2z - nz*visHt],
+          [p2x - nx*visHt, 0, p2z - nz*visHt],
+          -nx, 0, -nz, wallType);
+        /* 顶面/底面已移除：与镜面地板/天花板共面，避免深度冲突；轮廓由地板/天花板封闭 */
+        addQuad(
+          [p1x - nx*visHt, 0, p1z - nz*visHt],
+          [p1x + nx*visHt, 0, p1z + nz*visHt],
+          [p1x + nx*visHt, H, p1z + nz*visHt],
+          [p1x - nx*visHt, H, p1z - nz*visHt],
+          ex, 0, ez, wallType);
+        addQuad(
+          [p2x + nx*visHt, 0, p2z + nz*visHt],
+          [p2x - nx*visHt, 0, p2z - nz*visHt],
+          [p2x - nx*visHt, H, p2z - nz*visHt],
+          [p2x + nx*visHt, H, p2z + nz*visHt],
+          -ex, 0, -ez, wallType);
+
+        /* 灯带：仍然遵循原有刷新规律，不受墙面材质影响 */
+        const off = visHt + 0.035;
+
+        if (hashFloat(saltBase, 11, SEED ^ 0x1234) < 0.50) {
+          addQuad(
+            [p1x + nx*off, 0.055, p1z + nz*off],
+            [p2x + nx*off, 0.055, p2z + nz*off],
+            [p2x + nx*off, 0.215, p2z + nz*off],
+            [p1x + nx*off, 0.215, p1z + nz*off],
+            nx, 0, nz, 2);
+          addQuad(
+            [p1x - nx*off, 0.055, p1z - nz*off],
+            [p1x - nx*off, 0.215, p1z - nz*off],
+            [p2x - nx*off, 0.215, p2z - nz*off],
+            [p2x - nx*off, 0.055, p2z - nz*off],
+            -nx, 0, -nz, 2);
+        }
+        if (hashFloat(saltBase, 29, SEED ^ 0xABCD) < 0.45) {
+          const y0 = H - 0.215, y1 = H - 0.055;
+          addQuad(
+            [p1x + nx*off, y0, p1z + nz*off],
+            [p2x + nx*off, y0, p2z + nz*off],
+            [p2x + nx*off, y1, p2z + nz*off],
+            [p1x + nx*off, y1, p1z + nz*off],
+            nx, 0, nz, 2);
+          addQuad(
+            [p1x - nx*off, y0, p1z - nz*off],
+            [p1x - nx*off, y1, p1z - nz*off],
+            [p2x - nx*off, y1, p2z - nz*off],
+            [p2x - nx*off, y0, p2z - nz*off],
+            -nx, 0, -nz, 2);
+        }
+      }
+    }
+  }
+  uploadGeometry(new Float32Array(V), new Uint32Array(I));
+}
+
+/* ============================================================
+   8. 碰撞
+   ============================================================ */
+function resolveCollision(px, pz) {
+  const [cq, cr] = worldToHex(px, pz);
+  const cells = [[cq, cr]];
+  for (let d = 0; d < 6; d++) cells.push([cq + DIRS[d][0], cr + DIRS[d][1]]);
+
+  const minD = WALL_T * 0.5 + PLAYER_RAD;
+  const halfL = HEX_SIZE * 0.5;
+
+  for (let ci = 0; ci < cells.length; ci++) {
+    const q = cells[ci][0], r = cells[ci][1];
+    const [cx, cz] = hexCenter(q, r);
+    for (let d = 0; d < 6; d++) {
+      const bq = Math.floor(q / BLOCK_N), br = Math.floor(r / BLOCK_N);
+      const visible = isBlockVisible(bq, br, cq, cr);
+      const reflectable = isBlockReflectable(bq, br, cq, cr);
+      const seed = getBlockSeed(bq, br, visible, reflectable);
+
+      const nq = q + DIRS[d][0], nr = r + DIRS[d][1];
+      const nbq = Math.floor(nq / BLOCK_N), nbr = Math.floor(nr / BLOCK_N);
+
+      if (bq === nbq && br === nbr) {
+        const blk = getBlock(bq, br, seed);
+        const lq = q - bq * BLOCK_N, lr = r - br * BLOCK_N;
+        if ((blk[lr * BLOCK_N + lq] & (1 << d)) !== 0) continue;
+      } else {
+        if (crossBlockOpen(q, r, d, seed)) continue;
+      }
+
+      const th = (30 + 60 * d) * Math.PI / 180;
+      const nx = Math.cos(th), nz = Math.sin(th);
+      const mx = cx + HEX_RIN * nx;
+      const mz = cz + HEX_RIN * nz;
+      const ex = -nz, ez = nx;
+      const ax = mx + ex * halfL, az = mz + ez * halfL;
+      const bx = mx - ex * halfL, bz = mz - ez * halfL;
+
+      const abx = bx - ax, abz = bz - az;
+      const apx = px - ax, apz = pz - az;
+      let t = (apx * abx + apz * abz) / (abx * abx + abz * abz);
+      t = t < 0 ? 0 : (t > 1 ? 1 : t);
+      const cxp = ax + abx * t, czp = az + abz * t;
+
+      let dx = px - cxp, dz = pz - czp;
+      const dist = Math.hypot(dx, dz);
+      if (dist < minD) {
+        if (dist < 1e-5) { dx = -nx; dz = -nz; }
+        else { dx /= dist; dz /= dist; }
+        px = cxp + dx * minD;
+        pz = czp + dz * minD;
+      }
+    }
+  }
+  return [px, pz];
+}
+
+/* ============================================================
+   9. 渲染目标
+   ============================================================ */
+let sceneFBO = null, finalFBO = null, histFBO = null;
+let bloomFBOA = null, bloomFBOB = null;
+let RT_W = 0, RT_H = 0;
+
+function createColorTarget(w, h, withDepth) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+
+  let depthRB = null;
+  if (withDepth) {
+    depthRB = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depthRB);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRB);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { fbo, tex, depthRB, w, h };
+}
+
+function destroyTarget(t) {
+  if (!t) return;
+  gl.deleteTexture(t.tex);
+  gl.deleteFramebuffer(t.fbo);
+  if (t.depthRB) gl.deleteRenderbuffer(t.depthRB);
+}
+
+function setupRenderTargets(w, h) {
+  destroyTarget(sceneFBO); destroyTarget(finalFBO); destroyTarget(histFBO);
+  destroyTarget(bloomFBOA); destroyTarget(bloomFBOB);
+
+  RT_W = w; RT_H = h;
+  sceneFBO = createColorTarget(w, h, true);
+  finalFBO = createColorTarget(w, h, false);
+  histFBO  = createColorTarget(w, h, false);
+
+  const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2);
+  bloomFBOA = createColorTarget(bw, bh, false);
+  bloomFBOB = createColorTarget(bw, bh, false);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, histFBO.fbo);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+/* ============================================================
+   10. 双缓冲 cubemap - 增大尺寸消除分辨率衰减
+   ============================================================ */
+const CUBE_SIZE = 512;        /* 从256增大到512，更高分辨率 */
+const CUBE_FAR = 200.0;
+const CUBE_FOV = 100.0 * Math.PI / 180;
+
+let cubeFBO = null;
+let cubeDepthRB = null;
+let cubeTex = [null, null];
+let cubeReadIdx = 0;
+let cubeWriteIdx = 1;
+
+function createCubemapTex() {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, tex);
+  for (let i = 0; i < 6; i++) {
+    gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8,
+      CUBE_SIZE, CUBE_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  }
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+
+{
+  cubeFBO = gl.createFramebuffer();
+  cubeDepthRB = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, cubeDepthRB);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, CUBE_SIZE, CUBE_SIZE);
+
+  cubeTex[0] = createCubemapTex();
+  cubeTex[1] = createCubemapTex();
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFBO);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT,
+    gl.RENDERBUFFER, cubeDepthRB);
+  gl.viewport(0, 0, CUBE_SIZE, CUBE_SIZE);
+  gl.disable(gl.DEPTH_TEST);
+  gl.clearColor(0.045, 0.06, 0.085, 1.0);
+  for (let t = 0; t < 2; t++) {
+    for (let i = 0; i < 6; i++) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0,
+        gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, cubeTex[t], 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+/* ============================================================
+   11. 玩家状态
+   ============================================================ */
+let playerX = 0, playerZ = 0;
+let yaw = 0.6, pitch = 0.0;
+let playerHex = [0, 0];
+let lastYaw = yaw, lastPitch = pitch;
+let lastPX = playerX, lastPZ = playerZ;
+
+const keys = Object.create(null);
+let stickX = 0, stickY = 0;
+let dragging = false, dragId = -1, lastMX = 0, lastMY = 0;
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+}, { passive: false });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  dragging = true;
+  dragId = e.pointerId;
+  lastMX = e.clientX; lastMY = e.clientY;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+});
+canvas.addEventListener('pointermove', e => {
+  if (!dragging || e.pointerId !== dragId) return;
+  const dx = e.clientX - lastMX;
+  const dy = e.clientY - lastMY;
+  lastMX = e.clientX; lastMY = e.clientY;
+  yaw   -= dx * 0.0034;
+  pitch -= dy * 0.0034;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch));
+});
+function endDrag(e) {
+  if (e.pointerId !== dragId) return;
+  dragging = false; dragId = -1;
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+const stickEl = document.getElementById('stick');
+const knobEl  = document.getElementById('stickKnob');
+let stickId = -1;
+
+function updateStick(e) {
+  const r = stickEl.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  let dx = e.clientX - cx, dy = e.clientY - cy;
+  const maxR = 42;
+  const len = Math.hypot(dx, dy);
+  if (len > maxR) { dx = dx / len * maxR; dy = dy / len * maxR; }
+  stickX = dx / maxR;
+  stickY = dy / maxR;
+  knobEl.style.transform = `translate(${dx}px,${dy}px)`;
+}
+stickEl.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  stickId = e.pointerId;
+  try { stickEl.setPointerCapture(e.pointerId); } catch (_) {}
+  updateStick(e);
+});
+stickEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== stickId) return;
+  e.preventDefault();
+  updateStick(e);
+});
+function endStick(e) {
+  if (e.pointerId !== stickId) return;
+  stickId = -1; stickX = 0; stickY = 0;
+  knobEl.style.transform = 'translate(0,0)';
+}
+stickEl.addEventListener('pointerup', endStick);
+stickEl.addEventListener('pointercancel', endStick);
+
+/* ============================================================
+   12. 帧循环
+   ============================================================ */
+const projM = M4.create();
+const viewM = M4.create();
+const vpM   = M4.create();
+const cubeProjM = M4.create();
+const cubeViewM = M4.create();
+const cubeVP    = M4.create();
+
+const CUBE_FACES = [
+  { dir: [ 1, 0, 0], up: [0,-1, 0] },
+  { dir: [-1, 0, 0], up: [0,-1, 0] },
+  { dir: [ 0, 1, 0], up: [0, 0, 1] },
+  { dir: [ 0,-1, 0], up: [0, 0,-1] },
+  { dir: [ 0, 0, 1], up: [0,-1, 0] },
+  { dir: [ 0, 0,-1], up: [0,-1, 0] },
+];
+
+let lastTime = performance.now();
+let blurKeep = 0;
+let ready = false;
+let time = 0;
+let lastDynamicUpdate = 0;
+const PREWARM_COUNT = 6;
+
+/* 相机FOV改为80度 */
+const CAMERA_FOV = 80.0 * Math.PI / 180;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * RENDER_SCALE;
+  const w = Math.max(2, Math.floor(canvas.clientWidth  * dpr));
+  const h = Math.max(2, Math.floor(canvas.clientHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  setupRenderTargets(w, h);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function drawSceneGeometry(vpMatrix, camPos, cubeMode, sampleCubeTex) {
+  gl.useProgram(progScene.program);
+  gl.uniformMatrix4fv(progScene.u.uViewProj, false, vpMatrix);
+  gl.uniform3f(progScene.u.uCamPos, camPos[0], camPos[1], camPos[2]);
+  gl.uniform1f(progScene.u.uMaxDist, MAX_DIST);
+  gl.uniform1i(progScene.u.uCubeMode, cubeMode);
+  gl.uniform1f(progScene.u.uTime, time);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, sampleCubeTex);
+  gl.uniform1i(progScene.u.uCube, 0);
+
+  gl.bindVertexArray(geomVAO);
+  gl.drawElements(gl.TRIANGLES, geomIndexCount, gl.UNSIGNED_INT, 0);
+  gl.bindVertexArray(null);
+}
+
+function drawFullscreen(prog) {
+  gl.bindVertexArray(quadVAO);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindVertexArray(null);
+}
+
+function renderCubemap(writeTex, readTex, camPos, cubeMode) {
+  M4.perspective(cubeProjM, CUBE_FOV, 1, 0.1, CUBE_FAR);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFBO);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT,
+    gl.RENDERBUFFER, cubeDepthRB);
+  gl.viewport(0, 0, CUBE_SIZE, CUBE_SIZE);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+  gl.clearColor(0.0, 0.0, 0.0, 1.0);
+
+  for (let i = 0; i < 6; i++) {
+    const f = CUBE_FACES[i];
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, writeTex, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    M4.lookAt(cubeViewM,
+      [camPos[0], camPos[1], camPos[2]],
+      [camPos[0] + f.dir[0], camPos[1] + f.dir[1], camPos[2] + f.dir[2]],
+      f.up);
+    M4.multiply(cubeVP, cubeProjM, cubeViewM);
+
+    drawSceneGeometry(cubeVP, camPos, cubeMode, readTex);
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+
+  const dtRaw = (now - lastTime) / 1000;
+  lastTime = now;
+  const dt = Math.min(dtRaw, 0.05);
+  time += dt;
+
+  /* ---------- 动态迷宫更新 ---------- */
+  if (time - lastDynamicUpdate > DYNAMIC_INTERVAL) {
+    lastDynamicUpdate = time;
+    dynamicSeed = (Math.random() * 0xFFFFFFFF) >>> 0;
+    dynamicBlockCache.clear();
+    dynamicBlockCacheOrder.length = 0;
+    ready = false;
+  }
+
+  /* ---------- 输入 ---------- */
+  let fwd = 0, str = 0;
+  if (keys['w'] || keys['arrowup'])    fwd += 1;
+  if (keys['s'] || keys['arrowdown'])  fwd -= 1;
+  if (keys['a'] || keys['arrowleft'])  str -= 1;
+  if (keys['d'] || keys['arrowright']) str += 1;
+  if (stickId !== -1) {
+    if (stickY < -0.18) fwd += (-stickY - 0.18) / 0.82;
+    if (stickY >  0.18) fwd -= (stickY - 0.18) / 0.82;
+    if (stickX < -0.18) str -= (-stickX - 0.18) / 0.82;
+    if (stickX >  0.18) str += (stickX - 0.18) / 0.82;
+  }
+  fwd = Math.max(-1, Math.min(1, fwd));
+  str = Math.max(-1, Math.min(1, str));
+
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  const fx = -sy, fz = -cy;
+  const rx =  cy, rz = -sy;
+
+  const speed = MOVE_SPEED;
+  let nx = playerX + (fx * fwd + rx * str) * speed * dt;
+  let nz = playerZ + (fz * fwd + rz * str) * speed * dt;
+
+  const res = resolveCollision(nx, nz);
+  playerX = res[0];
+  playerZ = res[1];
+
+  const [pq, pr] = worldToHex(playerX, playerZ);
+  const hexChanged = (pq !== playerHex[0] || pr !== playerHex[1]);
+  if (hexChanged || !ready) {
+    playerHex[0] = pq; playerHex[1] = pr;
+    buildSceneGeometry(playerX, playerZ, pq, pr);
+    ready = true;
+  }
+
+  /* ---------- 动态模糊强度 ---------- */
+  const dYaw   = Math.abs(yaw - lastYaw);
+  const dPitch = Math.abs(pitch - lastPitch);
+  const dPos   = Math.hypot(playerX - lastPX, playerZ - lastPZ);
+  const motion = Math.min(1, (dYaw + dPitch) * 14 + dPos * 1.6);
+  blurKeep += ((0.30 * motion) - blurKeep) * Math.min(1, dt * 18);
+
+  lastYaw = yaw; lastPitch = pitch;
+  lastPX = playerX; lastPZ = playerZ;
+
+  /* ---------- 相机 ---------- */
+  const camX = playerX;
+  const camY = EYE_H;
+  const camZ = playerZ;
+
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const dirX = -Math.sin(yaw) * cp;
+  const dirY =  sp;
+  const dirZ = -Math.cos(yaw) * cp;
+
+  M4.perspective(projM, CAMERA_FOV, canvas.width / canvas.height, 0.1, CUBE_FAR);
+  M4.lookAt(viewM, [camX, camY, camZ], [camX + dirX, camY + dirY, camZ + dirZ], [0, 1, 0]);
+  M4.multiply(vpM, projM, viewM);
+
+  const texRead = cubeTex[cubeReadIdx];
+  const texWrite = cubeTex[cubeWriteIdx];
+
+  /* 步骤1: 主场景渲染 */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO.fbo);
+  gl.viewport(0, 0, RT_W, RT_H);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  drawSceneGeometry(vpM, [camX, camY, camZ], 1, texRead);
+
+  /* ---------- 2) Bloom ---------- */
+  gl.disable(gl.DEPTH_TEST);
+  gl.depthMask(false);
+  gl.disable(gl.BLEND);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBOA.fbo);
+  gl.viewport(0, 0, bloomFBOA.w, bloomFBOA.h);
+  gl.useProgram(progBloom.program);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
+  gl.uniform1i(progBloom.u.uTex, 0);
+  drawFullscreen(progBloom);
+
+  /* ---------- 3) 高斯模糊 ---------- */
+  gl.useProgram(progBlur.program);
+  gl.uniform1i(progBlur.u.uTex, 0);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBOB.fbo);
+  gl.viewport(0, 0, bloomFBOB.w, bloomFBOB.h);
+  gl.bindTexture(gl.TEXTURE_2D, bloomFBOA.tex);
+  gl.uniform2f(progBlur.u.uDir, 1.0 / bloomFBOA.w, 0.0);
+  drawFullscreen(progBlur);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBOA.fbo);
+  gl.viewport(0, 0, bloomFBOA.w, bloomFBOA.h);
+  gl.bindTexture(gl.TEXTURE_2D, bloomFBOB.tex);
+  gl.uniform2f(progBlur.u.uDir, 0.0, 1.0 / bloomFBOB.h);
+  drawFullscreen(progBlur);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBOB.fbo);
+  gl.viewport(0, 0, bloomFBOB.w, bloomFBOB.h);
+  gl.bindTexture(gl.TEXTURE_2D, bloomFBOA.tex);
+  gl.uniform2f(progBlur.u.uDir, 1.0 / bloomFBOA.w, 0.0);
+  drawFullscreen(progBlur);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBOA.fbo);
+  gl.viewport(0, 0, bloomFBOA.w, bloomFBOA.h);
+  gl.bindTexture(gl.TEXTURE_2D, bloomFBOB.tex);
+  gl.uniform2f(progBlur.u.uDir, 0.0, 1.0 / bloomFBOB.h);
+  drawFullscreen(progBlur);
+
+  /* ---------- 4) 合成 → finalFBO ---------- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, finalFBO.fbo);
+  gl.viewport(0, 0, RT_W, RT_H);
+  gl.useProgram(progCompose.program);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
+  gl.uniform1i(progCompose.u.uScene, 0);
+
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, bloomFBOA.tex);
+  gl.uniform1i(progCompose.u.uBloom, 1);
+
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, histFBO.tex);
+  gl.uniform1i(progCompose.u.uHist, 2);
+
+  gl.uniform1f(progCompose.u.uKeep, blurKeep);
+  drawFullscreen(progCompose);
+
+  /* ---------- 5) final → 屏幕 ---------- */
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, finalFBO.fbo);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+  gl.blitFramebuffer(0, 0, RT_W, RT_H, 0, 0, canvas.width, canvas.height,
+    gl.COLOR_BUFFER_BIT, gl.LINEAR);
+
+  /* ---------- 6) final → history ---------- */
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, finalFBO.fbo);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, histFBO.fbo);
+  gl.blitFramebuffer(0, 0, RT_W, RT_H, 0, 0, RT_W, RT_H,
+    gl.COLOR_BUFFER_BIT, gl.NEAREST);
+
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+
+  /* ---------- 7) 更新 cubemap ---------- */
+  renderCubemap(texWrite, texRead, [camX, camY, camZ], 1);
+
+  /* ---------- 8) 交换双缓冲 ---------- */
+  const tmp = cubeReadIdx;
+  cubeReadIdx = cubeWriteIdx;
+  cubeWriteIdx = tmp;
+}
+
+/* ============================================================
+   13. 启动
+   ============================================================ */
+{
+  const r = resolveCollision(playerX, playerZ);
+  playerX = r[0]; playerZ = r[1];
+}
+
+function prewarmCubemap() {
+  const [pq, pr] = worldToHex(playerX, playerZ);
+  buildSceneGeometry(playerX, playerZ, pq, pr);
+
+  const camPos = [playerX, EYE_H, playerZ];
+
+  for (let i = 0; i < PREWARM_COUNT; i++) {
+    const texRead = cubeTex[cubeReadIdx];
+    const texWrite = cubeTex[cubeWriteIdx];
+
+    renderCubemap(texWrite, texRead, camPos, 1);
+
+    const tmp = cubeReadIdx;
+    cubeReadIdx = cubeWriteIdx;
+    cubeWriteIdx = tmp;
+  }
+}
+
+prewarmCubemap();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
