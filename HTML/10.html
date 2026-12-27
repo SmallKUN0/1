@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>鹈鹕骑自行车 · WebGL 无依赖</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0e14;}
+  canvas{display:block;width:100%;height:100%;touch-action:none;}
+  #hud{position:fixed;left:16px;top:14px;color:#8ea6bd;
+    font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;
+    letter-spacing:.06em;pointer-events:none;user-select:none;
+    text-shadow:0 1px 4px #000;z-index:30;}
+  #joy{position:fixed;left:26px;bottom:26px;width:126px;height:126px;
+    border-radius:50%;background:rgba(16,24,36,0.34);
+    border:1px solid rgba(150,190,230,0.34);
+    box-shadow:0 6px 26px rgba(0,0,0,0.45),inset 0 0 34px rgba(90,150,210,0.12);
+    touch-action:none;z-index:25;backdrop-filter:blur(7px);
+    -webkit-backdrop-filter:blur(7px);}
+  #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;
+    border-radius:50%;
+    background:radial-gradient(circle at 34% 30%, rgba(196,228,255,0.95), rgba(72,124,186,0.78));
+    box-shadow:0 3px 14px rgba(0,0,0,0.55);will-change:transform;}
+  #bubble{position:fixed;left:0;top:0;transform:translate(-50%,-100%);
+    padding:9px 17px;border-radius:16px;background:rgba(250,252,255,0.95);
+    color:#18222e;font:600 14px/1.45 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    white-space:normal;max-width:min(72vw,420px);text-align:center;
+    box-shadow:0 6px 22px rgba(0,0,0,0.38);
+    pointer-events:none;opacity:0;transition:opacity .32s ease;z-index:28;}
+  #bubble::after{content:'';position:absolute;left:50%;bottom:-7px;width:14px;height:14px;
+    background:rgba(250,252,255,0.95);transform:translateX(-50%) rotate(45deg);border-radius:2px;}
+  #bubble.show{opacity:1;}
+  #choices{position:fixed;left:50%;bottom:172px;transform:translateX(-50%);
+    display:flex;gap:10px;flex-wrap:wrap;justify-content:center;
+    z-index:29;opacity:0;pointer-events:none;transition:opacity .25s ease;}
+  #choices.show{opacity:1;pointer-events:auto;}
+  #choices button{
+    padding:11px 22px;border-radius:22px;
+    border:1px solid rgba(150,200,255,0.55);
+    background:linear-gradient(180deg, rgba(38,64,98,0.94), rgba(20,34,54,0.94));
+    color:#e8f2ff;font:600 14px/1 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,0.5);
+    -webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation;}
+  #choices button:active{transform:scale(0.96);}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">拖拽 / 滑动旋转 · WASD / 摇杆骑行 · 动态模糊已开启</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="bubble"></div>
+<div id="choices"></div>
+<audio id="bgm" loop preload="auto" crossorigin="anonymous"
+  src="https://txmov2.a.kwimgs.com/upic/2022/10/12/01/BMjAyMjEwMTIwMTQyMjdfMTczMTA2NDgwOV84NjI1MTg2MDMxMF8yXzM=_b_B8f400eda2b781691d13324994244e284.mp4?tag=1-1791087134-std-1-ppskf0at9a-28eb350374f99a68&amp;type=hot&amp;clientCacheKey=3xu2sbmmvybz9gc_b.mp4&amp;tt=b&amp;di=739f67b1&amp;bp=12681&amp;ali_redirect_ex_hot=66666800&amp;ali_redirect_ex_beacon=10000"></audio>
+<script>
+(function(){
+'use strict';
+
+/* =====================================================================
+   0. 基础数学
+   ===================================================================== */
+const V = {
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  norm:(a)=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];}
+};
+function m4id(){ return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]); }
+function m4mul(a,b){
+  const o=new Float32Array(16);
+  for(let c=0;c<4;c++) for(let r=0;r<4;r++){
+    let s=0;
+    for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k];
+    o[c*4+r]=s;
+  }
+  return o;
+}
+function m4t(x,y,z){ return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]); }
+function m4s(x,y,z){ return new Float32Array([x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1]); }
+function m4rx(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]);}
+function m4ry(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]);}
+function m4rz(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]);}
+function trs(p,r,s){
+  let m=m4t(p[0],p[1],p[2]);
+  if(r){ m=m4mul(m,m4ry(r[1]||0)); m=m4mul(m,m4rx(r[0]||0)); m=m4mul(m,m4rz(r[2]||0)); }
+  if(s) m=m4mul(m,m4s(s[0],s[1],s[2]));
+  return m;
+}
+function normalMat3(m){
+  const A00=m[0],A01=m[4],A02=m[8],
+        A10=m[1],A11=m[5],A12=m[9],
+        A20=m[2],A21=m[6],A22=m[10];
+  const C00=A11*A22-A12*A21, C01=A12*A20-A10*A22, C02=A10*A21-A11*A20,
+        C10=A02*A21-A01*A22, C11=A00*A22-A02*A20, C12=A01*A20-A00*A21,
+        C20=A01*A12-A02*A11, C21=A02*A10-A00*A12, C22=A00*A11-A01*A10;
+  let det=A00*C00+A01*C01+A02*C02;
+  if(Math.abs(det)<1e-12) return new Float32Array([1,0,0,0,1,0,0,0,1]);
+  det=1/det;
+  return new Float32Array([
+    C00*det, C10*det, C20*det,
+    C01*det, C11*det, C21*det,
+    C02*det, C12*det, C22*det
+  ]);
+}
+function perspective(fovy,aspect,near,far){
+  const f=1/Math.tan(fovy/2), nf=1/(near-far);
+  return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+}
+function lookAt(eye,center,up){
+  const z=V.norm(V.sub(eye,center));
+  const x=V.norm(V.cross(up,z));
+  const y=V.cross(z,x);
+  return new Float32Array([
+    x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+    -V.dot(x,eye),-V.dot(y,eye),-V.dot(z,eye),1
+  ]);
+}
+function xfPoint(m,p){
+  return [
+    m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],
+    m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],
+    m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]
+  ];
+}
+
+/* =====================================================================
+   1. 程序化几何体
+   ===================================================================== */
+function sphereGeo(seg,rings){
+  const pos=[],nrm=[],tan=[],uv=[],idx=[];
+  for(let i=0;i<=rings;i++){
+    const v=i/rings, phi=v*Math.PI, sp=Math.sin(phi), cp=Math.cos(phi);
+    for(let j=0;j<=seg;j++){
+      const u=j/seg, th=u*Math.PI*2, st=Math.sin(th), ct=Math.cos(th);
+      pos.push(sp*ct, cp, sp*st); nrm.push(sp*ct, cp, sp*st);
+      tan.push(-st, 0, ct, 1); uv.push(u, v);
+    }
+  }
+  const W=seg+1;
+  for(let i=0;i<rings;i++) for(let j=0;j<seg;j++){
+    const a=i*W+j, b=a+1, c=a+W, d=c+1;
+    idx.push(a,c,b, b,c,d);
+  }
+  return {pos:new Float32Array(pos),nrm:new Float32Array(nrm),
+          tan:new Float32Array(tan),uv:new Float32Array(uv),idx:new Uint16Array(idx)};
+}
+function torusGeo(R,r,segU,segV){
+  const pos=[],nrm=[],tan=[],uv=[],idx=[];
+  for(let i=0;i<=segU;i++){
+    const u=i/segU, a=u*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
+    for(let j=0;j<=segV;j++){
+      const v=j/segV, b=v*Math.PI*2, cb=Math.cos(b), sb=Math.sin(b);
+      const rr=R+r*cb;
+      pos.push(rr*ca, rr*sa, r*sb);
+      nrm.push(cb*ca, cb*sa, sb);
+      tan.push(-sa, ca, 0, 1); uv.push(u*4, v);
+    }
+  }
+  const W=segV+1;
+  for(let i=0;i<segU;i++) for(let j=0;j<segV;j++){
+    const a=i*W+j, b=a+1, c=a+W, d=c+1;
+    idx.push(a,c,b, b,c,d);
+  }
+  return {pos:new Float32Array(pos),nrm:new Float32Array(nrm),
+          tan:new Float32Array(tan),uv:new Float32Array(uv),idx:new Uint16Array(idx)};
+}
+function tubeGeo(points,radii,seg){
+  const n=points.length;
+  const pos=[],nrm=[],tan=[],uv=[],idx=[];
+  const T=[];
+  for(let i=0;i<n;i++){
+    const a=points[Math.max(0,i-1)], b=points[Math.min(n-1,i+1)];
+    T.push(V.norm([b[0]-a[0],b[1]-a[1],b[2]-a[2]]));
+  }
+  let N=null;
+  for(let i=0;i<n;i++){
+    const t=T[i];
+    if(N===null){
+      const ref=Math.abs(t[1])>0.9?[1,0,0]:[0,1,0];
+      N=V.norm(V.cross(ref,t));
+    }else{
+      const d=V.dot(N,t);
+      N=V.norm([N[0]-t[0]*d,N[1]-t[1]*d,N[2]-t[2]*d]);
+    }
+    const B=V.cross(t,N), r=radii[i];
+    for(let j=0;j<=seg;j++){
+      const u=j/seg, a=u*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+      const nx=N[0]*c+B[0]*s, ny=N[1]*c+B[1]*s, nz=N[2]*c+B[2]*s;
+      pos.push(points[i][0]+nx*r, points[i][1]+ny*r, points[i][2]+nz*r);
+      nrm.push(nx,ny,nz);
+      tan.push(-N[0]*s+B[0]*c, -N[1]*s+B[1]*c, -N[2]*s+B[2]*c, 1);
+      uv.push(u, i/(n-1));
+    }
+  }
+  const W=seg+1;
+  for(let i=0;i<n-1;i++) for(let j=0;j<seg;j++){
+    const a=i*W+j, b=a+1, c=a+W, d=c+1;
+    idx.push(a,c,b, b,c,d);
+  }
+  return {pos:new Float32Array(pos),nrm:new Float32Array(nrm),
+          tan:new Float32Array(tan),uv:new Float32Array(uv),idx:new Uint16Array(idx)};
+}
+function cylGeo(r,h,seg){
+  const pos=[],nrm=[],tan=[],uv=[],idx=[];
+  const hz=h/2;
+  for(let i=0;i<=seg;i++){
+    const u=i/seg, a=u*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+    pos.push(r*c, r*s, -hz); nrm.push(c,s,0); tan.push(-s,c,0,1); uv.push(u,0);
+    pos.push(r*c, r*s,  hz); nrm.push(c,s,0); tan.push(-s,c,0,1); uv.push(u,1);
+  }
+  for(let i=0;i<seg;i++){
+    const a=i*2, b=a+1, c=a+2, d=a+3;
+    idx.push(a,c,b, b,c,d);
+  }
+  const c1=pos.length/3;
+  pos.push(0,0,hz); nrm.push(0,0,1); tan.push(1,0,0,1); uv.push(0.5,0.5);
+  for(let i=0;i<=seg;i++){
+    const a=i/seg*Math.PI*2;
+    pos.push(r*Math.cos(a), r*Math.sin(a), hz);
+    nrm.push(0,0,1); tan.push(1,0,0,1);
+    uv.push(0.5+0.5*Math.cos(a), 0.5+0.5*Math.sin(a));
+  }
+  for(let i=0;i<seg;i++) idx.push(c1, c1+1+i, c1+2+i);
+  const c2=pos.length/3;
+  pos.push(0,0,-hz); nrm.push(0,0,-1); tan.push(1,0,0,1); uv.push(0.5,0.5);
+  for(let i=0;i<=seg;i++){
+    const a=i/seg*Math.PI*2;
+    pos.push(r*Math.cos(a), r*Math.sin(a), -hz);
+    nrm.push(0,0,-1); tan.push(1,0,0,1);
+    uv.push(0.5+0.5*Math.cos(a), 0.5+0.5*Math.sin(a));
+  }
+  for(let i=0;i<seg;i++) idx.push(c2, c2+2+i, c2+1+i);
+  return {pos:new Float32Array(pos),nrm:new Float32Array(nrm),
+          tan:new Float32Array(tan),uv:new Float32Array(uv),idx:new Uint16Array(idx)};
+}
+function boxGeo(sx,sy,sz){
+  const x=sx/2,y=sy/2,z=sz/2;
+  const pos=[],nrm=[],tan=[],uv=[],idx=[];
+  const faces=[
+    {n:[0,0,1], t:[1,0,0], v:[[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]]},
+    {n:[0,0,-1],t:[-1,0,0],v:[[x,-y,-z],[-x,-y,-z],[-x,y,-z],[x,y,-z]]},
+    {n:[1,0,0], t:[0,0,-1],v:[[x,-y,z],[x,-y,-z],[x,y,-z],[x,y,z]]},
+    {n:[-1,0,0],t:[0,0,1], v:[[-x,-y,-z],[-x,-y,z],[-x,y,z],[-x,y,-z]]},
+    {n:[0,1,0], t:[1,0,0], v:[[-x,y,z],[x,y,z],[x,y,-z],[-x,y,-z]]},
+    {n:[0,-1,0],t:[1,0,0], v:[[-x,-y,-z],[x,-y,-z],[x,-y,z],[-x,-y,z]]}
+  ];
+  let base=0;
+  for(const f of faces){
+    for(const v of f.v){
+      pos.push(v[0],v[1],v[2]);
+      nrm.push(f.n[0],f.n[1],f.n[2]);
+      tan.push(f.t[0],f.t[1],f.t[2],1);
+      uv.push(0,0);
+    }
+    idx.push(base,base+1,base+2, base,base+2,base+3);
+    base+=4;
+  }
+  return {pos:new Float32Array(pos),nrm:new Float32Array(nrm),
+          tan:new Float32Array(tan),uv:new Float32Array(uv),idx:new Uint16Array(idx)};
+}
+
+/* =====================================================================
+   2. 网格构建器
+   ===================================================================== */
+class MeshBuilder{
+  constructor(){ this.p=[]; this.n=[]; this.t=[]; this.u=[]; this.i=[]; }
+  addGeo(geo,m){
+    const base=this.p.length/3;
+    const nm=normalMat3(m);
+    const cnt=geo.pos.length/3;
+    for(let k=0;k<cnt;k++){
+      const i3=k*3,i2=k*2,i4=k*4;
+      const x=geo.pos[i3],y=geo.pos[i3+1],z=geo.pos[i3+2];
+      this.p.push(
+        m[0]*x+m[4]*y+m[8]*z+m[12],
+        m[1]*x+m[5]*y+m[9]*z+m[13],
+        m[2]*x+m[6]*y+m[10]*z+m[14]
+      );
+      const nx=geo.nrm[i3],ny=geo.nrm[i3+1],nz=geo.nrm[i3+2];
+      let rx=nm[0]*nx+nm[3]*ny+nm[6]*nz;
+      let ry=nm[1]*nx+nm[4]*ny+nm[7]*nz;
+      let rz=nm[2]*nx+nm[5]*ny+nm[8]*nz;
+      const l=Math.hypot(rx,ry,rz)||1;
+      this.n.push(rx/l,ry/l,rz/l);
+
+      const tx=geo.tan[i4],ty=geo.tan[i4+1],tz=geo.tan[i4+2],tw=geo.tan[i4+3];
+      let ax=nm[0]*tx+nm[3]*ty+nm[6]*tz;
+      let ay=nm[1]*tx+nm[4]*ty+nm[7]*tz;
+      let az=nm[2]*tx+nm[5]*ty+nm[8]*tz;
+      const lt=Math.hypot(ax,ay,az)||1;
+      this.t.push(ax/lt,ay/lt,az/lt,tw);
+      this.u.push(geo.uv[i2],geo.uv[i2+1]);
+    }
+    for(let k=0;k<geo.idx.length;k++) this.i.push(base+geo.idx[k]);
+  }
+  toGeo(){
+    return {
+      pos:new Float32Array(this.p), nrm:new Float32Array(this.n),
+      tan:new Float32Array(this.t), uv:new Float32Array(this.u),
+      idx:new Uint16Array(this.i)
+    };
+  }
+}
+
+/* =====================================================================
+   3. 程序化纹理
+   ===================================================================== */
+function ihash(x,y,seed){
+  let n=(Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,1013904223))|0;
+  n=(n^(n>>>13))|0; n=Math.imul(n,1274126177)|0; n=(n^(n>>>16))|0;
+  return (n>>>0)/4294967295;
+}
+function vnoise(x,y,seed){
+  const xi=Math.floor(x), yi=Math.floor(y);
+  const xf=x-xi, yf=y-yi;
+  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+  const a=ihash(xi,yi,seed), b=ihash(xi+1,yi,seed);
+  const c=ihash(xi,yi+1,seed), d=ihash(xi+1,yi+1,seed);
+  return a*(1-u)*(1-v)+b*u*(1-v)+c*(1-u)*v+d*u*v;
+}
+function fbm(x,y,oct,seed){
+  let s=0,a=0.5,f=1,tot=0;
+  for(let i=0;i<oct;i++){ s+=a*vnoise(x*f,y*f,seed+i*131); tot+=a; f*=2; a*=0.5; }
+  return s/tot;
+}
+function boxBlur(src,size,r){
+  const tmp=new Float32Array(size*size), out=new Float32Array(size*size);
+  const w=2*r+1;
+  for(let y=0;y<size;y++){
+    const row=y*size;
+    for(let x=0;x<size;x++){
+      let s=0;
+      for(let k=-r;k<=r;k++) s+=src[row+(((x+k)%size)+size)%size];
+      tmp[row+x]=s/w;
+    }
+  }
+  for(let x=0;x<size;x++) for(let y=0;y<size;y++){
+    let s=0;
+    for(let k=-r;k<=r;k++){
+      const yy=(((y+k)%size)+size)%size;
+      s+=tmp[yy*size+x];
+    }
+    out[y*size+x]=s/w;
+  }
+  return out;
+}
+function makeMaps(size,cfg){
+  const h=new Float32Array(size*size);
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++)
+    h[y*size+x]=fbm(x/size*cfg.scale, y/size*cfg.scale, cfg.oct, cfg.seed);
+  const bl=boxBlur(h,size,cfg.blur);
+  const nrm=new Uint8Array(size*size*4), ao=new Uint8Array(size*size*4);
+  const st=cfg.normalStrength;
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+    const k=y*size+x;
+    const xm=y*size+(((x-1)%size)+size)%size;
+    const xp=y*size+((x+1)%size);
+    const ym=((((y-1)%size)+size)%size)*size+x;
+    const yp=((y+1)%size)*size+x;
+    const dx=(h[xp]-h[xm])*st, dy=(h[yp]-h[ym])*st;
+    let nx=-dx, ny=-dy, nz=1;
+    const l=Math.hypot(nx,ny,nz)||1;
+    nx/=l; ny/=l; nz/=l;
+    nrm[k*4  ]=(nx*0.5+0.5)*255;
+    nrm[k*4+1]=(ny*0.5+0.5)*255;
+    nrm[k*4+2]=(nz*0.5+0.5)*255;
+    nrm[k*4+3]=255;
+    const d=bl[k]-h[k];
+    let a=1.0-Math.max(0,d)*cfg.aoStrength;
+    a=Math.max(0,Math.min(1,a));
+    ao[k*4]=ao[k*4+1]=ao[k*4+2]=a*255;
+    ao[k*4+3]=255;
+  }
+  return {nrm,ao,size};
+}
+
+/* =====================================================================
+   4. WebGL 初始化 & 着色器
+   ===================================================================== */
+const canvas=document.getElementById('c');
+const gl=canvas.getContext('webgl',{antialias:true,alpha:false,premultipliedAlpha:false});
+if(!gl){ document.body.innerHTML='<p style="color:#ccc;font:16px sans-serif;padding:40px">您的浏览器不支持 WebGL</p>'; return; }
+
+const VS_PBR=`
+attribute vec3 aPos;
+attribute vec3 aNrm;
+attribute vec4 aTan;
+attribute vec2 aUV;
+uniform mat4 uProj, uView, uModel;
+uniform mat3 uNormalMat;
+varying vec3 vPos, vNrm, vTan, vBitan;
+varying vec2 vUV;
+void main(){
+  vec4 wp = uModel * vec4(aPos,1.0);
+  vPos = wp.xyz;
+  vec3 n = normalize(uNormalMat * aNrm);
+  vec3 t = normalize(uNormalMat * aTan.xyz);
+  t = normalize(t - n*dot(n,t));
+  vNrm = n; vTan = t;
+  vBitan = cross(n,t)*aTan.w;
+  vUV = aUV;
+  gl_Position = uProj * uView * wp;
+}`;
+
+const FS_PBR=`
+precision highp float;
+varying vec3 vPos, vNrm, vTan, vBitan;
+varying vec2 vUV;
+
+uniform vec3 uCam, uLightDir, uLightColor, uSkyColor, uGroundColor;
+uniform vec3 uAlbedo, uFresnelColor, uFogColor;
+uniform float uRoughness, uMetallic, uUVScale;
+uniform float uNormalStrength, uAOStrength, uFresnelStrength, uExposure;
+uniform float uFogDensity;
+uniform sampler2D uNormalMap, uAOMap;
+
+const float PI=3.14159265;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+
+void main(){
+  vec3 N0=normalize(vNrm);
+  vec3 T=normalize(vTan);
+  vec3 B=normalize(vBitan);
+
+  vec3 mn=texture2D(uNormalMap, vUV*uUVScale).xyz*2.0-1.0;
+  mn.xy*=uNormalStrength;
+  mn=normalize(mn);
+  vec3 N=normalize(T*mn.x + B*mn.y + N0*mn.z);
+
+  float ao=texture2D(uAOMap, vUV*uUVScale).r;
+  ao=mix(1.0, ao, uAOStrength);
+
+  vec3 Vv=normalize(uCam-vPos);
+  vec3 L=normalize(uLightDir);
+  vec3 H=normalize(L+Vv);
+
+  float ndl=max(dot(N,L),0.0);
+  float ndv=max(dot(N,Vv),0.001);
+  float ndh=max(dot(N,H),0.0);
+
+  float rough=clamp(uRoughness,0.06,1.0);
+  float a=rough*rough, a2=a*a;
+  float den=ndh*ndh*(a2-1.0)+1.0;
+  float D=a2/(PI*den*den);
+  float k=(rough+1.0)*(rough+1.0)/8.0;
+  float G=(ndl/(ndl*(1.0-k)+k))*(ndv/(ndv*(1.0-k)+k));
+
+  vec3 F0=mix(vec3(0.04), uAlbedo, uMetallic);
+  vec3 Fs=F0+(vec3(1.0)-F0)*pow(1.0-ndv,5.0);
+  vec3 spec=Fs*(D*G/max(4.0*ndl*ndv,0.001));
+  vec3 diff=uAlbedo*(1.0-uMetallic);
+
+  vec3 amb=mix(uGroundColor, uSkyColor, N.y*0.5+0.5);
+
+  vec3 color=diff*(amb*0.85*ao + uLightColor*ndl*ao);
+  color+=spec*uLightColor*ndl*ao*0.9;
+
+  float fres=pow(1.0-ndv, 4.0);
+  color+=uFresnelColor*fres*uFresnelStrength*ao*mix(0.35,1.0,ndl);
+  color+=F0*amb*fres*1.1*ao;
+
+  color*=uExposure;
+  color=aces(color);
+  color=pow(color, vec3(1.0/2.2));
+
+  float fd=length(vPos-uCam);
+  float ff=1.0-exp(-fd*uFogDensity);
+  color=mix(color, uFogColor, clamp(ff,0.0,1.0));
+
+  gl_FragColor=vec4(color,1.0);
+}`;
+
+const VS_SKY=`
+attribute vec2 aPos;
+varying vec2 vNdc;
+void main(){
+  vNdc = aPos;
+  gl_Position = vec4(aPos, 1.0, 1.0);
+}`;
+const FS_SKY=`
+precision highp float;
+varying vec2 vNdc;
+uniform vec3 uCamX, uCamY, uCamZ, uSunDir;
+uniform float uTanHalfFov, uAspect;
+
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+
+void main(){
+  vec3 dir = normalize(uCamX*(vNdc.x*uTanHalfFov*uAspect)
+                     + uCamY*(vNdc.y*uTanHalfFov)
+                     - uCamZ);
+
+  vec3 horizon = vec3(0.60, 0.71, 0.82);
+  vec3 zenith  = vec3(0.11, 0.29, 0.66);
+
+  float h = max(dir.y, 0.0);
+  vec3 col = mix(horizon, zenith, pow(h, 0.55));
+
+  if(dir.y < 0.0){
+    col = mix(horizon, vec3(0.40,0.44,0.50), clamp(-dir.y*4.0,0.0,1.0));
+  }
+
+  vec3 sd3 = normalize(uSunDir);
+  float sd = max(dot(dir, sd3), 0.0);
+
+  float disc = smoothstep(0.99990, 0.99996, sd);
+  float glow = pow(sd, 300.0);
+  float halo = pow(sd, 14.0);
+  float wide = pow(sd, 3.0);
+
+  vec3 sunCol = vec3(1.0, 0.94, 0.80);
+  col += sunCol * (disc*16.0 + glow*1.5 + halo*0.50 + wide*0.16);
+
+  float hz = 1.0 - min(abs(dir.y)*3.0, 1.0);
+  col += vec3(0.52,0.40,0.24) * hz * pow(sd, 2.0) * 0.40;
+
+  col = aces(col*0.95);
+  col = pow(col, vec3(1.0/2.2));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const VS_GND=`
+attribute vec3 aPos;
+uniform mat4 uProj, uView, uModel;
+varying vec3 vPos;
+void main(){
+  vec4 wp = uModel * vec4(aPos,1.0);
+  vPos = wp.xyz;
+  gl_Position = uProj * uView * wp;
+}`;
+const FS_GND=`
+precision highp float;
+varying vec3 vPos;
+uniform vec3 uCam, uSunDir, uFogColor;
+uniform float uFogDensity;
+
+float hash21(vec2 p){
+  p = fract(p*vec2(123.34,456.21));
+  p += dot(p, p+45.32);
+  return fract(p.x*p.y);
+}
+float noise2(vec2 p){
+  vec2 i=floor(p), f=fract(p);
+  f=f*f*(3.0-2.0*f);
+  float a=hash21(i);
+  float b=hash21(i+vec2(1.0,0.0));
+  float c=hash21(i+vec2(0.0,1.0));
+  float d=hash21(i+vec2(1.0,1.0));
+  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+}
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+
+void main(){
+  vec3 P = vPos;
+  float lat = abs(P.z);
+  float along = P.x;
+
+  vec2 np = vec2(mod(along, 512.0), mod(P.z, 512.0));
+
+  float n1 = noise2(np*0.6);
+  float n2 = noise2(np*2.7);
+  float n3 = noise2(np*11.0);
+
+  vec3 asphalt = mix(vec3(0.052,0.054,0.060), vec3(0.086,0.089,0.096), n1);
+  asphalt *= 0.82 + 0.36*n2;
+  asphalt = mix(asphalt, asphalt*1.35, n3*0.25);
+
+  float lane = mod(along, 8.0)/8.0;
+  float dash = step(0.48, lane)*step(lane, 0.86);
+  asphalt = mix(asphalt, vec3(0.80,0.78,0.70), dash*smoothstep(0.11,0.05,lat)*0.90);
+
+  float edge = smoothstep(0.11,0.055,abs(lat-3.55));
+  asphalt = mix(asphalt, vec3(0.72,0.71,0.65), edge*0.80);
+
+  float g1 = noise2(np*0.25);
+  float g2 = noise2(np*1.4);
+  float g3 = noise2(np*5.0);
+  vec3 grass = mix(vec3(0.085,0.165,0.048), vec3(0.155,0.255,0.075), g1);
+  grass = mix(grass, vec3(0.215,0.285,0.105), g2*0.40);
+  grass *= 0.85 + 0.30*g3;
+
+  float roadMask = smoothstep(4.70, 4.15, lat);
+  vec3 base = mix(grass, asphalt, roadMask);
+
+  vec3 L = normalize(uSunDir);
+  float ndl = max(L.y, 0.0);
+  vec3 sunCol = vec3(1.45,1.32,1.10);
+  vec3 amb = mix(vec3(0.14,0.13,0.12), vec3(0.40,0.50,0.68), 0.5);
+  vec3 col = base * (amb + sunCol*ndl*0.78);
+
+  col = aces(col*0.95);
+  col = pow(col, vec3(1.0/2.2));
+
+  float d = length(P - uCam);
+  float f = 1.0 - exp(-d*uFogDensity);
+  col = mix(col, uFogColor, clamp(f,0.0,1.0));
+
+  gl_FragColor = vec4(col,1.0);
+}`;
+
+/* 全屏后处理顶点着色器（合成 / 输出共用） */
+const VS_QUAD=`
+attribute vec2 aPos;
+varying vec2 vUV;
+void main(){
+  vUV = aPos*0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+/* 动态模糊合成：当前帧 + 上一帧累积 */
+const FS_COMP=`
+precision highp float;
+varying vec2 vUV;
+uniform sampler2D uScene;
+uniform sampler2D uPrev;
+uniform float uFade;
+void main(){
+  vec3 cur = texture2D(uScene, vUV).rgb;
+  vec3 prev = texture2D(uPrev, vUV).rgb;
+  gl_FragColor = vec4(mix(cur, prev, uFade), 1.0);
+}`;
+
+/* 输出到屏幕 */
+const FS_BLIT=`
+precision highp float;
+varying vec2 vUV;
+uniform sampler2D uTex;
+void main(){
+  gl_FragColor = vec4(texture2D(uTex, vUV).rgb, 1.0);
+}`;
+
+function compile(type,src){
+  const s=gl.createShader(type);
+  gl.shaderSource(s,src);
+  gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){
+    console.error(gl.getShaderInfoLog(s));
+    throw new Error('shader compile failed');
+  }
+  return s;
+}
+function linkProgram(vs,fs){
+  const p=gl.createProgram();
+  gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));
+  gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){
+    console.error(gl.getProgramInfoLog(p));
+    throw new Error('program link failed');
+  }
+  return p;
+}
+
+const progPBR  = linkProgram(VS_PBR, FS_PBR);
+const progSky  = linkProgram(VS_SKY, FS_SKY);
+const progGnd  = linkProgram(VS_GND, FS_GND);
+const progComp = linkProgram(VS_QUAD, FS_COMP);
+const progBlit = linkProgram(VS_QUAD, FS_BLIT);
+
+gl.useProgram(progPBR);
+const A={
+  pos:gl.getAttribLocation(progPBR,'aPos'),
+  nrm:gl.getAttribLocation(progPBR,'aNrm'),
+  tan:gl.getAttribLocation(progPBR,'aTan'),
+  uv :gl.getAttribLocation(progPBR,'aUV')
+};
+const U={};
+['uProj','uView','uModel','uNormalMat','uCam','uLightDir','uLightColor',
+ 'uSkyColor','uGroundColor','uAlbedo','uFresnelColor','uFogColor',
+ 'uRoughness','uMetallic','uUVScale','uNormalStrength','uAOStrength',
+ 'uFresnelStrength','uExposure','uFogDensity','uNormalMap','uAOMap'
+].forEach(n=>{ U[n]=gl.getUniformLocation(progPBR,n); });
+
+const SKY_A = { pos: gl.getAttribLocation(progSky,'aPos') };
+const SKY_U = {};
+['uCamX','uCamY','uCamZ','uSunDir','uTanHalfFov','uAspect'].forEach(n=>{
+  SKY_U[n]=gl.getUniformLocation(progSky,n);
+});
+
+const GND_A = { pos: gl.getAttribLocation(progGnd,'aPos') };
+const GND_U = {};
+['uProj','uView','uModel','uCam','uSunDir','uFogColor','uFogDensity'].forEach(n=>{
+  GND_U[n]=gl.getUniformLocation(progGnd,n);
+});
+
+const COMP_A = { pos: gl.getAttribLocation(progComp,'aPos') };
+const COMP_U = {
+  uScene: gl.getUniformLocation(progComp,'uScene'),
+  uPrev : gl.getUniformLocation(progComp,'uPrev'),
+  uFade : gl.getUniformLocation(progComp,'uFade')
+};
+const BLIT_A = { pos: gl.getAttribLocation(progBlit,'aPos') };
+const BLIT_U = { uTex: gl.getUniformLocation(progBlit,'uTex') };
+
+/* =====================================================================
+   5. 纹理
+   ===================================================================== */
+function uploadTex(data,size){
+  const t=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+  return t;
+}
+const TSIZE=256;
+const TEX_CFG={
+  feather:{scale:7,  oct:4, seed:11, normalStrength:4.5, blur:2, aoStrength:3.2},
+  paint  :{scale:4,  oct:3, seed:23, normalStrength:1.6, blur:1, aoStrength:2.0},
+  chrome :{scale:5,  oct:2, seed:37, normalStrength:1.0, blur:1, aoStrength:1.4},
+  rubber :{scale:22, oct:3, seed:53, normalStrength:8.0, blur:2, aoStrength:4.0},
+  beak   :{scale:11, oct:3, seed:71, normalStrength:3.0, blur:2, aoStrength:2.6}
+};
+const TEXSET={};
+for(const k in TEX_CFG){
+  const m=makeMaps(TSIZE,TEX_CFG[k]);
+  TEXSET[k]={ normal:uploadTex(m.nrm,m.size), ao:uploadTex(m.ao,m.size) };
+}
+
+/* =====================================================================
+   6. 材质
+   ===================================================================== */
+const MATS={
+  paint:{
+    albedo:[0.52,0.075,0.065], roughness:0.32, metallic:0.55,
+    fresnelColor:[1.0,0.80,0.72], fresnelStrength:1.1,
+    uvScale:2.6, normalStrength:1.0, aoStrength:0.75, exposure:1.0,
+    tex:TEXSET.paint
+  },
+  chrome:{
+    albedo:[0.86,0.88,0.92], roughness:0.14, metallic:1.0,
+    fresnelColor:[0.85,0.92,1.0], fresnelStrength:0.9,
+    uvScale:2.2, normalStrength:1.0, aoStrength:0.55, exposure:1.0,
+    tex:TEXSET.chrome
+  },
+  rubber:{
+    albedo:[0.055,0.055,0.062], roughness:0.88, metallic:0.0,
+    fresnelColor:[0.30,0.34,0.40], fresnelStrength:0.5,
+    uvScale:3.0, normalStrength:1.0, aoStrength:0.9, exposure:1.0,
+    tex:TEXSET.rubber
+  },
+  feather:{
+    albedo:[0.94,0.925,0.885], roughness:0.72, metallic:0.0,
+    fresnelColor:[0.95,0.96,1.0], fresnelStrength:1.25,
+    uvScale:3.4, normalStrength:1.0, aoStrength:0.85, exposure:1.0,
+    tex:TEXSET.feather
+  },
+  beak:{
+    albedo:[0.93,0.60,0.14], roughness:0.52, metallic:0.0,
+    fresnelColor:[1.0,0.82,0.55], fresnelStrength:0.9,
+    uvScale:3.0, normalStrength:1.0, aoStrength:0.8, exposure:1.0,
+    tex:TEXSET.beak
+  },
+  eye:{
+    albedo:[0.015,0.015,0.02], roughness:0.08, metallic:0.15,
+    fresnelColor:[0.9,0.95,1.0], fresnelStrength:1.6,
+    uvScale:1.0, normalStrength:0.6, aoStrength:0.2, exposure:1.0,
+    tex:TEXSET.chrome
+  },
+  bark:{
+    albedo:[0.20,0.135,0.082], roughness:0.96, metallic:0.0,
+    fresnelColor:[0.48,0.40,0.28], fresnelStrength:0.35,
+    uvScale:2.0, normalStrength:1.3, aoStrength:0.92, exposure:1.0,
+    tex:TEXSET.rubber
+  },
+  leaf:{
+    albedo:[0.115,0.265,0.085], roughness:0.85, metallic:0.0,
+    fresnelColor:[0.55,0.78,0.45], fresnelStrength:0.55,
+    uvScale:2.6, normalStrength:1.15, aoStrength:0.88, exposure:1.0,
+    tex:TEXSET.feather
+  }
+};
+
+/* =====================================================================
+   7. 场景常量
+   ===================================================================== */
+const SPH=(s,r)=>sphereGeo(s||24, r||16);
+const TUBE=(pts,rad,seg)=>tubeGeo(pts,rad,seg||10);
+
+const BB=[0.02,0.29,0];
+const REAR=[-0.52,0.34,0];
+const FRONT=[0.52,0.34,0];
+const R_CHAINRING=0.070;
+const R_FLYWHEEL=0.043;
+const CRANK_LEN=0.150;
+const CHAIN_Z=0.075;
+const RATIO=R_FLYWHEEL/R_CHAINRING;
+
+const SUN_DIR = V.norm([0.72, 0.42, 0.38]);
+const FOG_COLOR = [0.78, 0.84, 0.90];
+const FOG_DENSITY = 0.0185;
+
+/* 动态模糊时间常数：越大拖影越长 */
+const BLUR_TAU = 0.115;
+
+/* =====================================================================
+   8. 静态场景（车架 / 鹈鹕）
+   ===================================================================== */
+const staticGroups=[];
+function SG(matKey){
+  const b=new MeshBuilder();
+  const g={b,mat:matKey};
+  staticGroups.push(g);
+  return b;
+}
+const bMetal   = SG('chrome');
+const bFrame   = SG('paint');
+const bRubber  = SG('rubber');
+const bFeather = SG('feather');
+const bBeak    = SG('beak');
+const bEye     = SG('eye');
+
+const SEAT_TOP=[-0.14,0.70,0];
+const HEAD_BOT=[0.40,0.60,0];
+const HEAD_TOP=[0.36,0.76,0];
+
+bFrame.addGeo(TUBE([BB, HEAD_BOT],[0.023,0.020],12), m4id());
+bFrame.addGeo(TUBE([SEAT_TOP, HEAD_TOP],[0.019,0.019],12), m4id());
+bFrame.addGeo(TUBE([BB, SEAT_TOP],[0.021,0.018],12), m4id());
+bFrame.addGeo(TUBE([HEAD_BOT, HEAD_TOP],[0.025,0.025],12), m4id());
+bFrame.addGeo(TUBE([SEAT_TOP,[-0.16,0.80,0]],[0.016,0.015],10), m4id());
+
+for(const z of [-0.058, 0.058]){
+  bFrame.addGeo(TUBE([BB, [REAR[0],REAR[1],z]],[0.014,0.010],8), m4id());
+  bFrame.addGeo(TUBE([SEAT_TOP, [REAR[0],REAR[1],z]],[0.012,0.009],8), m4id());
+  bMetal.addGeo(TUBE([[HEAD_BOT[0],HEAD_BOT[1],z*0.35],[FRONT[0],FRONT[1],z]],
+                     [0.017,0.011],8), m4id());
+}
+
+bMetal.addGeo(TUBE([HEAD_TOP, [0.40,0.86,0]],[0.016,0.014],10), m4id());
+bMetal.addGeo(TUBE([[0.40,0.86,-0.245],[0.40,0.86,0.245]],[0.0135,0.0135],10), m4id());
+for(const z of [-0.20,0.20]){
+  bRubber.addGeo(TUBE([[0.40,0.86,z-0.032],[0.40,0.86,z+0.032]],[0.017,0.017],10), m4id());
+}
+
+bRubber.addGeo(SPH(20,12), trs([-0.17,0.815,0],[0,0,0.06],[0.135,0.038,0.078]));
+
+bFeather.addGeo(SPH(30,22), trs([-0.06,1.02,0],[0,0,-0.16],[0.30,0.25,0.21]));
+
+bFeather.addGeo(TUBE([
+  [0.03,1.10,0],[0.09,1.21,0],[0.14,1.33,0],
+  [0.185,1.44,0],[0.215,1.53,0],[0.235,1.595,0]
+],[0.115,0.100,0.086,0.074,0.068,0.064],16), m4id());
+
+bFeather.addGeo(SPH(26,18), trs([0.27,1.62,0],[0,0,0],[0.112,0.100,0.096]));
+
+bBeak.addGeo(TUBE([
+  [0.33,1.632,0],[0.42,1.622,0],[0.52,1.600,0],
+  [0.62,1.575,0],[0.695,1.545,0]
+],[0.052,0.046,0.039,0.029,0.013],14), m4id());
+
+bBeak.addGeo(SPH(24,16), trs([0.465,1.520,0],[0,0,-0.08],[0.175,0.078,0.070]));
+
+for(const z of [-0.072, 0.072]){
+  bEye.addGeo(SPH(14,10), trs([0.322,1.662,z],[0,0,0],[0.021,0.021,0.021]));
+}
+
+for(const z of [-0.185, 0.185]){
+  bFeather.addGeo(TUBE([
+    [-0.02,1.075,z],
+    [0.17,0.995,z*1.02],
+    [0.400,0.874,z*1.08]
+  ],[0.078,0.054,0.028],12), m4id());
+}
+
+bFeather.addGeo(SPH(18,12), trs([-0.335,1.045,0],[0,0,0.30],[0.100,0.055,0.125]));
+
+function createMeshBuffers(){
+  return {
+    pos:gl.createBuffer(), nrm:gl.createBuffer(),
+    tan:gl.createBuffer(), uv:gl.createBuffer(),
+    idx:gl.createBuffer(), count:0
+  };
+}
+function uploadGeo(bufs, geo, dynamic){
+  const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.bufferData(gl.ARRAY_BUFFER, geo.pos, usage);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.nrm); gl.bufferData(gl.ARRAY_BUFFER, geo.nrm, usage);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.tan); gl.bufferData(gl.ARRAY_BUFFER, geo.tan, usage);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.uv ); gl.bufferData(gl.ARRAY_BUFFER, geo.uv , usage);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs.idx);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, usage);
+  bufs.count = geo.idx.length;
+}
+
+for(const g of staticGroups){
+  g.bufs=createMeshBuffers();
+  uploadGeo(g.bufs, g.b.toGeo(), false);
+  g.b=null;
+}
+
+/* =====================================================================
+   9. 动态几何
+   ===================================================================== */
+function buildWheelRubber(){
+  const b=new MeshBuilder();
+  b.addGeo(torusGeo(0.30,0.030,48,12), m4id());
+  return b.toGeo();
+}
+function buildWheelChrome(){
+  const b=new MeshBuilder();
+  b.addGeo(torusGeo(0.262,0.014,40,8), m4id());
+  b.addGeo(cylGeo(0.020,0.10,12), m4id());
+  for(let i=0;i<14;i++){
+    const a=i/14*Math.PI*2;
+    const p0=[Math.cos(a)*0.026, Math.sin(a)*0.026, (i%2?0.030:-0.030)];
+    const p1=[Math.cos(a)*0.252, Math.sin(a)*0.252, 0];
+    b.addGeo(TUBE([p0,p1],[0.0036,0.0036],5), m4id());
+  }
+  return b.toGeo();
+}
+function buildGear(r, teeth, thickness, toothLen){
+  const b=new MeshBuilder();
+  b.addGeo(cylGeo(r, thickness, 32), m4id());
+  const tb=boxGeo(toothLen, 0.012, thickness*0.9);
+  for(let i=0;i<teeth;i++){
+    const a=i/teeth*Math.PI*2;
+    const rr=r+toothLen*0.42;
+    b.addGeo(tb, trs([Math.cos(a)*rr, Math.sin(a)*rr, 0], [0,0,a], null));
+  }
+  return b;
+}
+function buildCrank(){
+  const b=new MeshBuilder();
+  b.addGeo(cylGeo(0.016, 0.11, 12), m4id());
+  const arm=boxGeo(CRANK_LEN, 0.024, 0.012);
+  b.addGeo(arm, trs([ CRANK_LEN*0.5, 0, 0.055],[0,0,0],null));
+  b.addGeo(arm, trs([-CRANK_LEN*0.5, 0,-0.055],[0,0,0],null));
+  b.addGeo(buildGear(R_CHAINRING, 16, 0.005, 0.013).toGeo(), m4t(0,0,0.058));
+  for(let i=0;i<5;i++){
+    const a=i/5*Math.PI*2;
+    b.addGeo(TUBE([[0,0,0.058],[Math.cos(a)*R_CHAINRING*0.9, Math.sin(a)*R_CHAINRING*0.9, 0.058]],
+                  [0.004,0.003],6), m4id());
+  }
+  return b.toGeo();
+}
+function buildFlywheel(){
+  const b=new MeshBuilder();
+  b.addGeo(buildGear(R_FLYWHEEL, 10, 0.005, 0.011).toGeo(), m4t(0,0,0.058));
+  return b.toGeo();
+}
+function buildPedal(){
+  const b=new MeshBuilder();
+  b.addGeo(boxGeo(0.072, 0.016, 0.056), m4id());
+  b.addGeo(cylGeo(0.008, 0.020, 10), m4id());
+  return b.toGeo();
+}
+
+const CHAIN=(function(){
+  const C1=BB, R1=R_CHAINRING;
+  const C2=REAR, R2=R_FLYWHEEL;
+  const dx=C2[0]-C1[0], dy=C2[1]-C1[1];
+  const d=Math.hypot(dx,dy);
+  const ux=dx/d, uy=dy/d;
+  const k=(R1-R2)/d;
+  const s=Math.sqrt(Math.max(0,1-k*k));
+  const px=-uy, py=ux;
+
+  const nA=[k*ux + s*px, k*uy + s*py];
+  const nB=[k*ux - s*px, k*uy - s*py];
+  const nTop = nA[1]>nB[1] ? nA : nB;
+  const nBot = nA[1]>nB[1] ? nB : nA;
+
+  const angTop=Math.atan2(nTop[1], nTop[0]);
+  let angBot=Math.atan2(nBot[1], nBot[0]);
+  while(angBot > angTop) angBot -= Math.PI*2;
+
+  const P1top=[C1[0]+R1*nTop[0], C1[1]+R1*nTop[1]];
+  const P2top=[C2[0]+R2*nTop[0], C2[1]+R2*nTop[1]];
+  const P1bot=[C1[0]+R1*nBot[0], C1[1]+R1*nBot[1]];
+  const P2bot=[C2[0]+R2*nBot[0], C2[1]+R2*nBot[1]];
+
+  const L1=Math.hypot(P1top[0]-P2top[0], P1top[1]-P2top[1]);
+  const dAng1=angTop-angBot;
+  const L2=R1*dAng1;
+  const L3=Math.hypot(P2bot[0]-P1bot[0], P2bot[1]-P1bot[1]);
+  const angTop2=angTop-Math.PI*2;
+  const dAng2=angBot-angTop2;
+  const L4=R2*dAng2;
+  const L=L1+L2+L3+L4;
+
+  function sample(ss){
+    ss=((ss%L)+L)%L;
+    if(ss<L1){
+      const u=ss/L1;
+      return { x:P2top[0]+(P1top[0]-P2top[0])*u, y:P2top[1]+(P1top[1]-P2top[1])*u,
+               tx:(P1top[0]-P2top[0])/L1, ty:(P1top[1]-P2top[1])/L1 };
+    }
+    ss-=L1;
+    if(ss<L2){
+      const u=ss/L2, th=angTop-u*dAng1, c=Math.cos(th), sn=Math.sin(th);
+      return { x:C1[0]+R1*c, y:C1[1]+R1*sn, tx:sn, ty:-c };
+    }
+    ss-=L2;
+    if(ss<L3){
+      const u=ss/L3;
+      return { x:P1bot[0]+(P2bot[0]-P1bot[0])*u, y:P1bot[1]+(P2bot[1]-P1bot[1])*u,
+               tx:(P2bot[0]-P1bot[0])/L3, ty:(P2bot[1]-P1bot[1])/L3 };
+    }
+    ss-=L3;
+    const u=ss/L4, th=angBot-u*dAng2, c=Math.cos(th), sn=Math.sin(th);
+    return { x:C2[0]+R2*c, y:C2[1]+R2*sn, tx:sn, ty:-c };
+  }
+  return { L, sample };
+})();
+
+const CHAIN_STEP=0.0205;
+const CHAIN_LINKS=Math.round(CHAIN.L/CHAIN_STEP);
+const CHAIN_BOX=boxGeo(0.017, 0.008, 0.011);
+
+function buildChainMesh(phase){
+  const b=new MeshBuilder();
+  for(let i=0;i<CHAIN_LINKS;i++){
+    const s=phase+i*CHAIN_STEP;
+    const p=CHAIN.sample(s);
+    const tx=p.tx, ty=p.ty;
+    const px=ty, py=-tx;
+    const M=new Float32Array([
+      tx, ty, 0, 0,
+      0, 0, 1, 0,
+      px, py, 0, 0,
+      p.x, p.y, CHAIN_Z, 1
+    ]);
+    b.addGeo(CHAIN_BOX, M);
+  }
+  return b.toGeo();
+}
+
+const HIP_Z=0.092;
+function buildLegMesh(H, F){
+  const l1=0.40, l2=0.42;
+  const dx=F[0]-H[0], dy=F[1]-H[1], dz=F[2]-H[2];
+  const d=Math.hypot(dx,dy,dz)||1e-4;
+  const dd=Math.max(0.10, Math.min(d, l1+l2-0.02));
+  const a=(l1*l1-l2*l2+dd*dd)/(2*dd);
+  const hh=Math.sqrt(Math.max(0, l1*l1-a*a));
+  const ux=dx/d, uy=dy/d, uz=dz/d;
+
+  let px=uy, py=-ux;
+  if(px<0){ px=-px; py=-py; }
+  const pl=Math.hypot(px,py)||1;
+  px/=pl; py/=pl;
+
+  const K=[H[0]+a*ux+hh*px, H[1]+a*uy+hh*py, H[2]+a*uz];
+
+  const N=10;
+  const pts=[], rads=[];
+  for(let i=0;i<=N;i++){
+    const t=i/N, mt=1-t;
+    pts.push([
+      mt*mt*H[0] + 2*mt*t*K[0] + t*t*F[0],
+      mt*mt*H[1] + 2*mt*t*K[1] + t*t*F[1],
+      mt*mt*H[2] + 2*mt*t*K[2] + t*t*F[2]
+    ]);
+    rads.push(0.042*(1-t) + 0.020*t + 0.008*Math.sin(t*Math.PI));
+  }
+
+  const b=new MeshBuilder();
+  b.addGeo(tubeGeo(pts, rads, 10), m4id());
+  b.addGeo(SPH(14,10), trs([F[0]+0.030, F[1]+0.016, F[2]],[0,0,0],[0.062,0.020,0.036]));
+  return b.toGeo();
+}
+
+const dyn={
+  wheelRearRubber : {bufs:createMeshBuffers(), mat:'rubber', geo:buildWheelRubber()},
+  wheelRearChrome : {bufs:createMeshBuffers(), mat:'chrome', geo:buildWheelChrome()},
+  wheelFrontRubber: {bufs:createMeshBuffers(), mat:'rubber', geo:buildWheelRubber()},
+  wheelFrontChrome: {bufs:createMeshBuffers(), mat:'chrome', geo:buildWheelChrome()},
+  crank           : {bufs:createMeshBuffers(), mat:'chrome', geo:buildCrank()},
+  flywheel        : {bufs:createMeshBuffers(), mat:'chrome', geo:buildFlywheel()},
+  pedalR          : {bufs:createMeshBuffers(), mat:'rubber', geo:buildPedal()},
+  pedalL          : {bufs:createMeshBuffers(), mat:'rubber', geo:buildPedal()},
+  chain           : {bufs:createMeshBuffers(), mat:'chrome', geo:null},
+  legR            : {bufs:createMeshBuffers(), mat:'beak',   geo:null},
+  legL            : {bufs:createMeshBuffers(), mat:'beak',   geo:null}
+};
+const EMPTY_GEO={pos:new Float32Array(0),nrm:new Float32Array(0),
+                 tan:new Float32Array(0),uv:new Float32Array(0),idx:new Uint16Array(0)};
+for(const k in dyn){
+  uploadGeo(dyn[k].bufs, dyn[k].geo || EMPTY_GEO, !dyn[k].geo);
+}
+
+/* =====================================================================
+   10. 树木（树干竖直）
+   ===================================================================== */
+function buildTreeTrunk(){
+  const b=new MeshBuilder();
+  const RX=m4rx(Math.PI/2);   /* 把沿 Z 轴的圆柱立起来，使轴向为 +Y */
+
+  b.addGeo(cylGeo(0.16, 0.55, 10), m4mul(m4t(0, 0.275, 0), RX));
+  b.addGeo(cylGeo(0.115, 2.30, 10), m4mul(m4t(0, 1.65, 0), RX));
+  b.addGeo(
+    cylGeo(0.075, 1.10, 8),
+    m4mul(m4mul(m4t(0.16, 2.85, 0.05), m4rz(-0.35)), RX)
+  );
+  return b.toGeo();
+}
+function buildTreeFoliage(){
+  const b=new MeshBuilder();
+  b.addGeo(sphereGeo(18,12), trs([0,3.35,0], null, [1.35,1.15,1.35]));
+  b.addGeo(sphereGeo(16,10), trs([0.62,3.85,0.35], null, [0.95,0.88,0.95]));
+  b.addGeo(sphereGeo(16,10), trs([-0.55,3.72,-0.42], null, [0.90,0.84,0.90]));
+  b.addGeo(sphereGeo(14,9),  trs([0.12,4.55,0.08], null, [0.80,0.78,0.80]));
+  b.addGeo(sphereGeo(14,9),  trs([-0.35,4.20,0.55], null, [0.72,0.70,0.72]));
+  b.addGeo(sphereGeo(14,9),  trs([0.45,4.10,-0.55], null, [0.70,0.68,0.70]));
+  return b.toGeo();
+}
+const TREE_TRUNK_BUFS=createMeshBuffers();
+uploadGeo(TREE_TRUNK_BUFS, buildTreeTrunk(), false);
+const TREE_FOLIAGE_BUFS=createMeshBuffers();
+uploadGeo(TREE_FOLIAGE_BUFS, buildTreeFoliage(), false);
+
+const TREE_SPACING=11.0;
+function treeHash(i, salt){
+  const x=Math.sin(i*12.9898 + salt*78.233)*43758.5453;
+  return x - Math.floor(x);
+}
+
+/* =====================================================================
+   11. 天空 & 地面几何
+   ===================================================================== */
+const skyBuf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+
+const groundBuf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, groundBuf);
+const GR=250;
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+  -GR,0,-GR,  GR,0,-GR,  GR,0,GR,
+  -GR,0,-GR,  GR,0,GR,  -GR,0,GR
+]), gl.STATIC_DRAW);
+
+/* =====================================================================
+   12. 离屏 FBO（场景 / 动态模糊累积缓冲）
+   ===================================================================== */
+let fbScene=null, fbAccumA=null, fbAccumB=null;
+let fbW=0, fbH=0;
+let firstFrame=true;
+
+function createColorFBO(w,h,withDepth){
+  const tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+
+  const fb=gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+
+  let rb=null;
+  if(withDepth){
+    rb=gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER,rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);
+  }
+  return {fb,tex,w,h,rb};
+}
+function destroyFBO(f){
+  if(!f) return;
+  gl.deleteFramebuffer(f.fb);
+  gl.deleteTexture(f.tex);
+  if(f.rb) gl.deleteRenderbuffer(f.rb);
+}
+function ensureFBOs(){
+  const w=canvas.width, h=canvas.height;
+  if(fbW===w && fbH===h && fbScene) return;
+
+  destroyFBO(fbScene); fbScene=null;
+  destroyFBO(fbAccumA); fbAccumA=null;
+  destroyFBO(fbAccumB); fbAccumB=null;
+
+  fbScene=createColorFBO(w,h,true);
+  fbAccumA=createColorFBO(w,h,false);
+  fbAccumB=createColorFBO(w,h,false);
+  fbW=w; fbH=h; firstFrame=true;
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbAccumA.fb);
+  gl.viewport(0,0,w,h);
+  gl.clearColor(0,0,0,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+/* =====================================================================
+   13. 背景音乐
+   ===================================================================== */
+const bgm=document.getElementById('bgm');
+let audioStarted=false;
+function ensureAudio(){
+  if(audioStarted) return;
+  try{
+    const p=bgm.play();
+    if(p && p.then){
+      p.then(()=>{ audioStarted=true; }).catch(()=>{ audioStarted=false; });
+    }else{
+      audioStarted=true;
+    }
+  }catch(err){ audioStarted=false; }
+}
+window.addEventListener('pointerdown', ensureAudio, {passive:true});
+window.addEventListener('keydown', ensureAudio);
+window.addEventListener('touchstart', ensureAudio, {passive:true});
+
+/* =====================================================================
+   14. 玩家状态 & 输入
+   ===================================================================== */
+let playerX=0, playerZ=0, playerYaw=0;
+let speed=0, distAccum=0;
+const MAX_SPEED=5.5;
+
+const keys={};
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='w'||k==='a'||k==='s'||k==='d'){ keys[k]=true; e.preventDefault(); }
+});
+window.addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='w'||k==='a'||k==='s'||k==='d'){ keys[k]=false; }
+});
+
+/* 摇杆（左下角） */
+const joyEl=document.getElementById('joy');
+const knobEl=document.getElementById('knob');
+let joyX=0, joyY=0, joyActive=false, joyId=null;
+
+function joyStart(e){
+  joyActive=true; joyId=e.pointerId;
+  ensureAudio();
+  try{ joyEl.setPointerCapture(e.pointerId); }catch(err){}
+  joyMove(e);
+  e.preventDefault();
+}
+function joyMove(e){
+  if(!joyActive || e.pointerId!==joyId) return;
+  const r=joyEl.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  let dx=e.clientX-cx, dy=e.clientY-cy;
+  const maxR=r.width/2;
+  const d=Math.hypot(dx,dy);
+  if(d>maxR){ dx=dx/d*maxR; dy=dy/d*maxR; }
+  joyX=dx/maxR; joyY=dy/maxR;
+  knobEl.style.transform=`translate(${dx}px,${dy}px)`;
+  e.preventDefault();
+}
+function joyEnd(e){
+  if(e.pointerId!==joyId) return;
+  joyActive=false; joyId=null; joyX=0; joyY=0;
+  knobEl.style.transform='translate(0px,0px)';
+}
+joyEl.addEventListener('pointerdown', joyStart);
+joyEl.addEventListener('pointermove', joyMove);
+joyEl.addEventListener('pointerup', joyEnd);
+joyEl.addEventListener('pointercancel', joyEnd);
+
+/* 相机轨道：仅旋转，禁用缩放与自动旋转 */
+let yaw=1.15, pitch=0.22, dist=4.2;
+let dragging=false, lastX=0, lastY=0;
+
+canvas.addEventListener('pointerdown',e=>{
+  dragging=true; lastX=e.clientX; lastY=e.clientY;
+  try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!dragging) return;
+  const dx=e.clientX-lastX, dy=e.clientY-lastY;
+  lastX=e.clientX; lastY=e.clientY;
+  yaw   -= dx*0.008;
+  pitch += dy*0.006;
+  pitch=Math.max(-0.50,Math.min(1.15,pitch));
+});
+function endDrag(){ dragging=false; }
+canvas.addEventListener('pointerup',endDrag);
+canvas.addEventListener('pointercancel',endDrag);
+
+/* =====================================================================
+   15. 对话框 + 选择交互
+   ===================================================================== */
+const bubbleEl=document.getElementById('bubble');
+const choicesEl=document.getElementById('choices');
+
+const DIALOG_ITEMS=[
+  { text:'点个赞！支持一下' },
+  { text:'你喜欢骑车吗？', options:[
+      { label:'喜欢', reply:'太好了，有机会我们一起骑' },
+      { label:'不喜欢', reply:'没事，我以后教你呀～' }
+  ]},
+  { text:'风景真美丽' },
+  { text:'你平时也喜欢户外吗？', options:[
+      { label:'喜欢', reply:'那我们一定是好朋友啦！' },
+      { label:'不太喜欢', reply:'慢慢来，风景会改变你的想法～' }
+  ]},
+  { text:'骑得真舒服～' },
+  { text:'要不要一起骑？', options:[
+      { label:'当然！', reply:'出发！跟我来～' },
+      { label:'下次吧', reply:'好呀，我随时等你！' }
+  ]},
+  { text:'路边的树真绿' }
+];
+
+let bubbleTimer=2.2;
+let bubbleHold=0;
+let bubbleIdx=-1;
+let bubbleShown=false;
+let waitingChoice=false;
+let pendingOptions=null;
+let choiceTimer=0;
+
+function showChoices(options){
+  choicesEl.innerHTML='';
+  options.forEach(op=>{
+    const btn=document.createElement('button');
+    btn.textContent=op.label;
+    btn.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      ensureAudio();
+      chooseOption(op);
+    });
+    choicesEl.appendChild(btn);
+  });
+  choicesEl.classList.add('show');
+}
+function hideChoices(){
+  choicesEl.classList.remove('show');
+  choicesEl.innerHTML='';
+}
+
+function showNextDialog(){
+  bubbleIdx=(bubbleIdx+1)%DIALOG_ITEMS.length;
+  const item=DIALOG_ITEMS[bubbleIdx];
+  bubbleEl.textContent=item.text;
+  bubbleEl.classList.add('show');
+  bubbleShown=true;
+
+  if(item.options && item.options.length){
+    waitingChoice=true;
+    pendingOptions=item.options;
+    choiceTimer=9.5;
+    showChoices(item.options);
+  }else{
+    waitingChoice=false;
+    pendingOptions=null;
+    hideChoices();
+    bubbleHold=3.8;
+    bubbleTimer=7.0 + Math.random()*3.0;
+  }
+}
+
+function chooseOption(opt){
+  waitingChoice=false;
+  pendingOptions=null;
+  hideChoices();
+  bubbleEl.textContent=opt.reply;
+  bubbleEl.classList.add('show');
+  bubbleShown=true;
+  bubbleHold=4.2;
+  bubbleTimer=7.5 + Math.random()*3.5;
+}
+
+function updateBubble(dt){
+  if(waitingChoice){
+    choiceTimer-=dt;
+    if(choiceTimer<=0 && pendingOptions && pendingOptions.length){
+      chooseOption(pendingOptions[0]);
+    }
+    return;
+  }
+  if(bubbleHold>0){
+    bubbleHold-=dt;
+    if(bubbleHold<=0 && bubbleShown){
+      bubbleEl.classList.remove('show');
+      bubbleShown=false;
+    }
+  }else{
+    bubbleTimer-=dt;
+    if(bubbleTimer<=0) showNextDialog();
+  }
+}
+
+/* =====================================================================
+   16. 绘制
+   ===================================================================== */
+function setPBRCommon(proj, view, camPos){
+  gl.uniformMatrix4fv(U.uProj,false,proj);
+  gl.uniformMatrix4fv(U.uView,false,view);
+  gl.uniform3fv(U.uCam,camPos);
+  gl.uniform3fv(U.uLightDir,SUN_DIR);
+  gl.uniform3fv(U.uLightColor,[1.40,1.30,1.12]);
+  gl.uniform3fv(U.uSkyColor,[0.44,0.55,0.74]);
+  gl.uniform3fv(U.uGroundColor,[0.14,0.125,0.115]);
+  gl.uniform3fv(U.uFogColor,FOG_COLOR);
+  gl.uniform1f(U.uFogDensity,FOG_DENSITY);
+  gl.uniform1i(U.uNormalMap,0);
+  gl.uniform1i(U.uAOMap,1);
+}
+
+function drawMesh(bufs, matKey, model){
+  const m=MATS[matKey];
+  gl.uniformMatrix4fv(U.uModel, false, model);
+  gl.uniformMatrix3fv(U.uNormalMat, false, normalMat3(model));
+  gl.uniform3fv(U.uAlbedo, m.albedo);
+  gl.uniform3fv(U.uFresnelColor, m.fresnelColor);
+  gl.uniform1f(U.uRoughness, m.roughness);
+  gl.uniform1f(U.uMetallic, m.metallic);
+  gl.uniform1f(U.uUVScale, m.uvScale);
+  gl.uniform1f(U.uNormalStrength, m.normalStrength);
+  gl.uniform1f(U.uAOStrength, m.aoStrength);
+  gl.uniform1f(U.uFresnelStrength, m.fresnelStrength);
+  gl.uniform1f(U.uExposure, m.exposure);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, m.tex.normal);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, m.tex.ao);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos);
+  gl.enableVertexAttribArray(A.pos);
+  gl.vertexAttribPointer(A.pos,3,gl.FLOAT,false,0,0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.nrm);
+  gl.enableVertexAttribArray(A.nrm);
+  gl.vertexAttribPointer(A.nrm,3,gl.FLOAT,false,0,0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.tan);
+  gl.enableVertexAttribArray(A.tan);
+  gl.vertexAttribPointer(A.tan,4,gl.FLOAT,false,0,0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.uv);
+  gl.enableVertexAttribArray(A.uv);
+  gl.vertexAttribPointer(A.uv,2,gl.FLOAT,false,0,0);
+
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs.idx);
+  gl.drawElements(gl.TRIANGLES, bufs.count, gl.UNSIGNED_SHORT, 0);
+}
+
+function drawSky(view, aspect, tanHalfFov){
+  gl.useProgram(progSky);
+  gl.disable(gl.DEPTH_TEST);
+  gl.depthMask(false);
+
+  gl.uniform3f(SKY_U.uCamX, view[0], view[1], view[2]);
+  gl.uniform3f(SKY_U.uCamY, view[4], view[5], view[6]);
+  gl.uniform3f(SKY_U.uCamZ, view[8], view[9], view[10]);
+  gl.uniform3fv(SKY_U.uSunDir, SUN_DIR);
+  gl.uniform1f(SKY_U.uTanHalfFov, tanHalfFov);
+  gl.uniform1f(SKY_U.uAspect, aspect);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+  gl.enableVertexAttribArray(SKY_A.pos);
+  gl.vertexAttribPointer(SKY_A.pos, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(progPBR);
+}
+
+function drawGround(proj, view, camPos, model){
+  gl.useProgram(progGnd);
+  gl.uniformMatrix4fv(GND_U.uProj,false,proj);
+  gl.uniformMatrix4fv(GND_U.uView,false,view);
+  gl.uniformMatrix4fv(GND_U.uModel,false,model);
+  gl.uniform3fv(GND_U.uCam,camPos);
+  gl.uniform3fv(GND_U.uSunDir,SUN_DIR);
+  gl.uniform3fv(GND_U.uFogColor,FOG_COLOR);
+  gl.uniform1f(GND_U.uFogDensity,FOG_DENSITY);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, groundBuf);
+  gl.enableVertexAttribArray(GND_A.pos);
+  gl.vertexAttribPointer(GND_A.pos, 3, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  gl.useProgram(progPBR);
+}
+
+/* =====================================================================
+   17. 渲染循环
+   ===================================================================== */
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1, 2);
+  const w=Math.floor(canvas.clientWidth*dpr);
+  const h=Math.floor(canvas.clientHeight*dpr);
+  if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
+}
+window.addEventListener('resize',resize);
+resize();
+
+function updatePlayer(dt){
+  let turn = joyX + (keys.a?-1:0) + (keys.d?1:0);
+  let thr  = -joyY + (keys.w?1:0) + (keys.s?-1:0);
+  turn=Math.max(-1,Math.min(1,turn));
+  thr =Math.max(-1,Math.min(1,thr));
+
+  const targetSpeed = thr*MAX_SPEED;
+  const accel = 7.0;
+  if(speed < targetSpeed) speed = Math.min(targetSpeed, speed + accel*dt);
+  else                    speed = Math.max(targetSpeed, speed - accel*dt);
+
+  const turnRate=1.65;
+  playerYaw -= turn * turnRate * dt * (speed/MAX_SPEED);
+
+  const fx=Math.cos(playerYaw), fz=-Math.sin(playerYaw);
+  playerX += fx*speed*dt;
+  playerZ += fz*speed*dt;
+  distAccum += speed*dt;
+}
+
+function projectToScreen(m, proj, view, w, h){
+  const wx=xfPoint(m, [0.27, 1.95, 0]);
+  const vx = view[0]*wx[0] + view[4]*wx[1] + view[8]*wx[2] + view[12];
+  const vy = view[1]*wx[0] + view[5]*wx[1] + view[9]*wx[2] + view[13];
+  const vz = view[2]*wx[0] + view[6]*wx[1] + view[10]*wx[2] + view[14];
+  const cw = view[3]*wx[0] + view[7]*wx[1] + view[11]*wx[2] + view[15];
+
+  const cx = proj[0]*vx + proj[4]*vy + proj[8]*vz + proj[12]*cw;
+  const cy = proj[1]*vx + proj[5]*vy + proj[9]*vz + proj[13]*cw;
+  const ccw = proj[3]*vx + proj[7]*vy + proj[11]*vz + proj[15]*cw;
+
+  if(ccw<=0.0001) return null;
+  const nx = cx/ccw, ny = cy/ccw;
+  return [ (nx*0.5+0.5)*w, (1-(ny*0.5+0.5))*h ];
+}
+
+let lastT=performance.now();
+
+function render(now){
+  const dt=Math.min((now-lastT)/1000, 0.05);
+  lastT=now;
+
+  updatePlayer(dt);
+  updateBubble(dt);
+
+  resize();
+  ensureFBOs();
+
+  /* ---------- 1. 场景渲染到 FBO ---------- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbScene.fb);
+  gl.viewport(0,0,fbW,fbH);
+  gl.clearColor(0.72,0.80,0.88,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.disable(gl.CULL_FACE);
+
+  const cp=Math.cos(pitch), sp=Math.sin(pitch);
+  const target=[playerX+0.02, 1.02, playerZ];
+  const eye=[
+    target[0]+dist*cp*Math.sin(yaw),
+    target[1]+dist*sp,
+    target[2]+dist*cp*Math.cos(yaw)
+  ];
+  const aspect=fbW/fbH;
+  const fov=42*Math.PI/180;
+  const proj=perspective(fov, aspect, 0.05, 200);
+  const view=lookAt(eye, target, [0,1,0]);
+
+  drawSky(view, aspect, Math.tan(fov/2));
+
+  const groundM=m4t(playerX, 0, playerZ);
+  drawGround(proj, view, eye, groundM);
+
+  gl.useProgram(progPBR);
+  setPBRCommon(proj, view, eye);
+
+  const worldM = m4mul(m4t(playerX,0,playerZ), m4ry(playerYaw));
+
+  /* 树 */
+  const baseIdx=Math.floor(playerX/TREE_SPACING);
+  for(let i=baseIdx-7;i<=baseIdx+7;i++){
+    for(let sd=0; sd<2; sd++){
+      const side = sd===0 ? -1 : 1;
+      const idx = i*2 + sd;
+      const h1=treeHash(idx, 1);
+      const h2=treeHash(idx, 2);
+      const h3=treeHash(idx, 3);
+      const wx = i*TREE_SPACING + (h1-0.5)*5.5;
+      const wz = side*(7.6 + h2*5.2);
+      const sc = 0.80 + h3*0.65;
+      const treeM = m4mul(m4mul(m4t(wx,0,wz), m4ry(h1*6.2831)), m4s(sc,sc,sc));
+
+      drawMesh(TREE_TRUNK_BUFS, 'bark', treeM);
+      drawMesh(TREE_FOLIAGE_BUFS, 'leaf', treeM);
+    }
+  }
+
+  for(const g of staticGroups){
+    drawMesh(g.bufs, g.mat, worldM);
+  }
+
+  const wheelAng = -distAccum/0.30;
+  const crankAng = wheelAng*RATIO;
+  const chainPhase = distAccum*0.1433;
+
+  const wheelRlocal = m4mul(m4t(REAR[0],REAR[1],REAR[2]), m4rz(wheelAng));
+  const wheelFlocal = m4mul(m4t(FRONT[0],FRONT[1],FRONT[2]), m4rz(wheelAng));
+  const crankLocal  = m4mul(m4t(BB[0],BB[1],BB[2]), m4rz(crankAng));
+  const flyLocal    = m4mul(m4t(REAR[0],REAR[1],REAR[2]), m4rz(wheelAng));
+
+  const pxR = BB[0] + CRANK_LEN*Math.cos(crankAng);
+  const pyR = BB[1] + CRANK_LEN*Math.sin(crankAng);
+  const pxL = BB[0] + CRANK_LEN*Math.cos(crankAng+Math.PI);
+  const pyL = BB[1] + CRANK_LEN*Math.sin(crankAng+Math.PI);
+
+  const pedalRLocal = m4t(pxR, pyR, 0.090);
+  const pedalLLocal = m4t(pxL, pyL, -0.090);
+
+  drawMesh(dyn.wheelRearRubber.bufs,  dyn.wheelRearRubber.mat,  m4mul(worldM, wheelRlocal));
+  drawMesh(dyn.wheelRearChrome.bufs,  dyn.wheelRearChrome.mat,  m4mul(worldM, wheelRlocal));
+  drawMesh(dyn.wheelFrontRubber.bufs, dyn.wheelFrontRubber.mat, m4mul(worldM, wheelFlocal));
+  drawMesh(dyn.wheelFrontChrome.bufs, dyn.wheelFrontChrome.mat, m4mul(worldM, wheelFlocal));
+  drawMesh(dyn.crank.bufs,            dyn.crank.mat,            m4mul(worldM, crankLocal));
+  drawMesh(dyn.flywheel.bufs,         dyn.flywheel.mat,         m4mul(worldM, flyLocal));
+  drawMesh(dyn.pedalR.bufs,           dyn.pedalR.mat,           m4mul(worldM, pedalRLocal));
+  drawMesh(dyn.pedalL.bufs,           dyn.pedalL.mat,           m4mul(worldM, pedalLLocal));
+
+  const chainGeo=buildChainMesh(chainPhase);
+  uploadGeo(dyn.chain.bufs, chainGeo, true);
+  drawMesh(dyn.chain.bufs, dyn.chain.mat, worldM);
+
+  const hipR=[0.00, 0.94,  HIP_Z];
+  const hipL=[0.00, 0.94, -HIP_Z];
+  const footR=[pxR, pyR+0.012, 0.090];
+  const footL=[pxL, pyL+0.012, -0.090];
+
+  uploadGeo(dyn.legR.bufs, buildLegMesh(hipR, footR), true);
+  drawMesh(dyn.legR.bufs, dyn.legR.mat, worldM);
+
+  uploadGeo(dyn.legL.bufs, buildLegMesh(hipL, footL), true);
+  drawMesh(dyn.legL.bufs, dyn.legL.mat, worldM);
+
+  /* ---------- 2. 动态模糊合成（当前帧 + 上一帧累积） ---------- */
+  const blurFade = firstFrame ? 0.0 : Math.exp(-dt / BLUR_TAU);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbAccumB.fb);
+  gl.viewport(0,0,fbW,fbH);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(progComp);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fbScene.tex);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, fbAccumA.tex);
+  gl.uniform1i(COMP_U.uScene, 0);
+  gl.uniform1i(COMP_U.uPrev , 1);
+  gl.uniform1f(COMP_U.uFade , blurFade);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+  gl.enableVertexAttribArray(COMP_A.pos);
+  gl.vertexAttribPointer(COMP_A.pos, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  /* ---------- 3. 输出到屏幕 ---------- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(progBlit);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fbAccumB.tex);
+  gl.uniform1i(BLIT_U.uTex, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+  gl.enableVertexAttribArray(BLIT_A.pos);
+  gl.vertexAttribPointer(BLIT_A.pos, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  /* ---------- 4. 交换累积缓冲 ---------- */
+  const tmp=fbAccumA; fbAccumA=fbAccumB; fbAccumB=tmp;
+  firstFrame=false;
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(progPBR);
+
+  /* ---------- 5. 气泡跟随 ---------- */
+  if(bubbleShown){
+    const sp2=projectToScreen(worldM, proj, view, canvas.clientWidth, canvas.clientHeight);
+    if(sp2){
+      const bx=Math.max(70, Math.min(canvas.clientWidth-70, sp2[0]));
+      const by=Math.max(52, sp2[1]);
+      bubbleEl.style.left=bx+'px';
+      bubbleEl.style.top =by+'px';
+    }
+  }
+
+  requestAnimationFrame(render);
+}
+
+requestAnimationFrame(render);
+
+})();
+</script>
+</body>
+</html>
