@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html data-page-node-id="FEjutjZAaK74t8lTE15TeL" lang="zh-CN">
+<head data-page-node-id="2QPhnE5gJ8yLWeHVzQmzEJ">
+<script data-page-node-id="9cRmTTfdCRyN5QlnRxaQS8" src="/page/page_comm/inject.js"></script>
+<meta data-page-node-id="QjaNHe7pMl6nbQWDSFMikl" charset="utf-8">
+<meta data-page-node-id="vCqnTq0VH5c4HDidW4z3dw" content="width=device-width, initial-scale=1" name="viewport">
+<title data-page-node-id="StgGKcvXxqCW6FHhQtaMJR" data-pnid-children="9ibor75LBBbE9LhZdf0xmB">HTML → APK 打包器 · 纯浏览器本地生成</title>
+<style data-page-node-id="PQfuuQubGpADdOFFvherwc" data-pnid-children="Sq1niK20tS9RL5zgf19zsb">
+:root{
+  --bg:#f3f6fc; --bg2:#e9eef8; --card:#ffffff; --card2:#f7f9fe;
+  --line:#dce3f0; --text:#182238; --muted:#5d6b85; --soft:#8b98b0;
+  --accent:#3366ff; --accent2:#7c4dff; --ok:#16a34a; --warn:#d97706; --err:#dc2626;
+  --input:#f7f9fe; --shadow:0 10px 30px rgba(30,50,90,.07);
+}
+*{box-sizing:border-box}
+*,*::before,*::after{border-radius:0!important}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 620px at 12% -10%,rgba(79,124,255,.16),transparent 60%),
+             radial-gradient(900px 520px at 92% 0%,rgba(124,92,255,.13),transparent 58%),
+             var(--bg);
+  color:var(--text); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  min-height:100vh;
+}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{
+  max-width:1440px;margin:0 auto;padding:22px 26px 10px;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.logo{
+  width:44px;height:44px;border-radius:13px;flex:none;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:grid;place-items:center;box-shadow:0 8px 24px rgba(79,124,255,.35);
+  font-weight:800;font-size:17px;color:#fff;letter-spacing:-.5px;
+}
+.h-title{font-size:20px;font-weight:750;letter-spacing:-.3px}
+.h-sub{font-size:12px;color:var(--muted);margin-top:1px}
+.h-spacer{flex:1}
+.badge{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;
+  background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--muted);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(34,197,94,.16)}
+.icon-btn{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:7px 12px;cursor:pointer;color:var(--muted);transition:.15s;
+}
+.icon-btn:hover{border-color:var(--accent);color:var(--text)}
+.layout{
+  max-width:1440px;margin:0 auto;padding:8px 26px 36px;
+  display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,.85fr);gap:20px;align-items:start;
+}
+@media(max-width:1020px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.tabs{display:flex;gap:2px;padding:10px 12px 0;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--card2)}
+.tab{
+  border:0;background:transparent;color:var(--muted);padding:10px 14px;border-radius:10px 10px 0 0;
+  cursor:pointer;white-space:nowrap;font-weight:600;font-size:13px;position:relative;
+}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);background:var(--card)}
+.tab.active::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
+.tab-page{display:none;padding:20px 22px 24px}
+.tab-page.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.grid .span2{grid-column:1/-1}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.field label{display:block;font-size:12px;font-weight:650;color:var(--muted);margin-bottom:6px}
+.field .hint{font-size:11px;color:var(--soft);margin-top:5px;line-height:1.45}
+input[type=text],input[type=number],input[type=url],select,textarea{
+  width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;
+  padding:9px 11px;outline:0;transition:.15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,124,255,.13)}
+textarea{resize:vertical;min-height:110px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.invalid{border-color:var(--err)!important;box-shadow:0 0 0 3px rgba(239,68,68,.12)!important}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{
+  flex:1;min-width:92px;background:var(--input);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);
+}
+.seg button.on{background:rgba(79,124,255,.14);border-color:var(--accent);color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px}
+.color-box{display:flex;gap:8px;align-items:center}
+.color-box input[type=color]{width:40px;height:36px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--input);cursor:pointer;flex:none}
+.switch-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 12px;background:var(--input);border:1px solid var(--line);border-radius:11px;
+}
+.switch-row .t{font-weight:600;font-size:13px}
+.switch-row .d{font-size:11px;color:var(--soft);margin-top:2px}
+.sw{position:relative;width:40px;height:22px;flex:none}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:99px;cursor:pointer;transition:.2s}
+.sw span::before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.sw input:checked+span{background:var(--accent)}
+.sw input:checked+span::before{transform:translateX(18px)}
+.list-switches{display:grid;gap:9px}
+.perm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:640px){.perm-grid{grid-template-columns:1fr}}
+.perm{
+  display:flex;align-items:center;gap:9px;padding:9px 11px;background:var(--input);
+  border:1px solid var(--line);border-radius:10px;cursor:pointer;user-select:none;font-size:12.5px;
+}
+.perm input{accent-color:var(--accent);width:15px;height:15px;flex:none}
+.perm small{color:var(--soft);font-size:10px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop{
+  border:1.5px dashed var(--line);border-radius:14px;padding:22px;text-align:center;
+  background:var(--input);cursor:pointer;transition:.15s;
+}
+.drop:hover,.drop.over{border-color:var(--accent);background:rgba(79,124,255,.07)}
+.drop b{display:block;font-size:14px;margin-bottom:4px}
+.drop span{font-size:12px;color:var(--muted)}
+.file-list{display:grid;gap:6px;margin-top:12px;max-height:190px;overflow:auto}
+.file-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12px;
+}
+.file-item .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,monospace}
+.file-item .fs{color:var(--soft);flex:none}
+.mini-btn{border:0;background:transparent;color:var(--err);cursor:pointer;padding:2px 6px;font-size:12px;flex:none}
+.icon-card{display:flex;gap:16px;align-items:center;padding:14px;background:var(--input);border:1px solid var(--line);border-radius:13px}
+.icon-preview{width:84px;height:84px;border-radius:20px;object-fit:cover;flex:none;border:1px solid var(--line);background:var(--card2)}
+.btn{
+  border:0;border-radius:11px;padding:10px 16px;cursor:pointer;font-weight:700;font-size:13px;
+  transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
+  box-shadow:0 10px 26px rgba(79,124,255,.3);
+}
+.btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-ghost{background:var(--card2);border:1px solid var(--line);color:var(--text)}
+.btn-ghost:hover{border-color:var(--accent)}
+.btn-sm{padding:7px 12px;font-size:12px}
+.section-title{font-size:12px;font-weight:750;color:var(--muted);letter-spacing:.4px;text-transform:uppercase;margin:0 0 12px}
+.divider{height:1px;background:var(--line);margin:20px 0}
+.sticky{position:sticky;top:18px}
+.preview-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.preview-head b{font-size:14px}
+.phone-wrap{display:flex;justify-content:center;padding:22px 14px 18px;background:var(--card2)}
+.phone{
+  width:250px;height:492px;border-radius:32px;border:7px solid #c9d3e6;background:#000;
+  box-shadow:0 14px 32px rgba(30,50,90,.14);overflow:hidden;display:flex;flex-direction:column;position:relative;
+}
+.phone-status{
+  height:26px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;
+  font-size:10px;font-weight:700;color:#fff;flex:none;
+}
+.phone-appbar{
+  height:50px;display:flex;align-items:center;gap:9px;padding:0 12px;flex:none;
+  background:var(--card);border-bottom:1px solid var(--line);
+}
+.phone-appbar img{width:26px;height:26px;border-radius:7px}
+.phone-appbar span{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-screen{flex:1;background:#fff;position:relative;overflow:hidden}
+.phone-screen iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+.phone-bar{height:16px;background:var(--card);display:grid;place-items:center;flex:none}
+.phone-bar::after{content:"";width:80px;height:3px;border-radius:3px;background:var(--soft);opacity:.5}
+.url-note{padding:26px 18px;text-align:center;color:#475569;font-size:12px;line-height:1.7}
+.url-note code{display:inline-block;background:#eef2ff;color:#4338ca;padding:4px 8px;border-radius:7px;word-break:break-all;margin-top:8px;font-size:11px}
+.build-area{padding:18px 20px 20px}
+.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
+.sum-item{background:var(--input);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.sum-item .k{font-size:10.5px;color:var(--soft);margin-bottom:2px}
+.sum-item .v{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.progress{height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 8px;display:none}
+.progress.on{display:block}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s;border-radius:99px}
+.status{font-size:12px;color:var(--muted);min-height:18px}
+.status.err{color:var(--err)}
+.status.ok{color:var(--ok)}
+.log{
+  margin-top:12px;background:var(--input);border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;max-height:140px;overflow:auto;font:11px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);
+}
+.log div{white-space:pre-wrap;word-break:break-all}
+.log .t{color:var(--soft)}
+.log .good{color:var(--ok)}
+.log .bad{color:var(--err)}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+.actions .btn{font-size:12px;padding:9px 8px}
+.foot{max-width:1440px;margin:0 auto;padding:0 26px 28px;color:var(--soft);font-size:11.5px;line-height:1.7}
+.foot b{color:var(--muted)}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:var(--card);border:1px solid var(--accent);color:var(--text);padding:10px 18px;
+  border-radius:11px;box-shadow:var(--shadow);font-size:13px;pointer-events:none;transition:.25s;z-index:99;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 自定义图标与权限管理 */
+.icon-mock{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card2);border:1px solid var(--line);margin-top:12px}
+.icon-mock img{width:52px;height:52px;border:1px solid var(--line);object-fit:cover;flex:none}
+.icon-mock b{display:block;font-size:13px}
+.icon-mock span{font-size:11px;color:var(--soft)}
+.perm-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.perm-toolbar input[type=text]{flex:1;min-width:160px}
+.perm-toolbar .btn{flex:none}
+.perm-group{margin-bottom:14px}
+.perm-group-title{font-size:11px;font-weight:750;color:var(--accent);letter-spacing:.5px;padding:6px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+.perm .tag{margin-left:auto;font-size:10px;color:var(--warn);border:1px solid rgba(217,119,6,.35);padding:1px 5px;flex:none}
+.perm .tag.safe{color:var(--soft);border-color:var(--line)}
+.chip-list{display:flex;flex-wrap:wrap;gap:6px;max-height:130px;overflow:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(51,102,255,.09);border:1px solid rgba(51,102,255,.28);color:var(--accent);font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:4px 7px}
+.chip button{border:0;background:transparent;color:var(--accent);cursor:pointer;padding:0 2px;font-weight:700}
+.chip button:hover{color:var(--err)}
+.chip.custom{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.3);color:var(--ok)}
+.inline-form{display:flex;gap:8px;margin-top:10px}
+.inline-form input{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.empty-hint{font-size:11px;color:var(--soft);padding:4px 0}
+</style>
+</head>
+<body data-page-node-id="QgNeROjKHgpxsOe9wyDFh7">
+<header data-page-node-id="prLwywkACgWeTSIs6lRS24">
+  <div data-page-node-id="AFReE4C9xMpIBCZsqdxgoL" class="logo"><!--pnid:BKkKv0QgEOr2qwhbdjei7K-->A</div>
+  <div data-page-node-id="aKPTQcubam5I2jkTBKMWuE">
+    <div data-page-node-id="9YiVyR7KTRfpWEKeXkgWwL" class="h-title"><!--pnid:PrkuyHq94E4l11ii4MfWBS-->HTML → APK 打包器</div>
+    <div data-page-node-id="biDlgQwJeAiAwAyc40Lpqa" class="h-sub"><!--pnid:zwxdjj5rzA6VM4sAmFy9cr-->纯浏览器本地生成可安装 Android 应用 · 无需上传服务器 · 支持自定义属性与 v1 签名</div>
+  </div>
+  <div data-page-node-id="1iTJYxVfFyH0IJEBNfvgDZ" class="h-spacer"></div>
+  <span data-page-node-id="7OaBMsao8EmrJwkKfYJPbJ" class="badge"><i data-page-node-id="FskZBorjsEX7v2XDB1IPPN" class="dot"></i><!--pnid:IZ7X8OLQyPpWeLmakDZFzn-->离线可用 · 本地签名</span>
+</header>
+
+<main data-page-node-id="UjuB73sDqnLByerzXJKtfY" class="layout">
+  <section data-page-node-id="YKQPEcraJ8YeAnsQZ37mLo" class="panel">
+    <nav data-page-node-id="LxcrftX9toW8Lki9RKRg74" class="tabs" id="tabs">
+      <button data-page-node-id="I94pMJMn9DI4P3AeVy8baK" class="tab active" data-tab="info"><!--pnid:9Yjpy46PxD9DxJwS6WhyjG-->① 应用信息</button>
+      <button data-page-node-id="2ZWMP9zhatxD8W7S4ZI5Ir" class="tab" data-tab="content"><!--pnid:PxW7TjGyfPQaJdUcgamWW5-->② 页面内容</button>
+      <button data-page-node-id="F1xqiKFVpj7mz8taOExVn6" class="tab" data-tab="appearance"><!--pnid:YMDDTG3N41E5dGBed4PVoD-->③ 外观交互</button>
+      <button data-page-node-id="PupPIMtSVtGGUjIuxr5xJY" class="tab" data-tab="icon"><!--pnid:LiHo02mDElZboWgSV48aIl-->④ 应用图标</button>
+      <button data-page-node-id="2gW6xa6xIJJ4wYHViv7rnu" class="tab" data-tab="permissions"><!--pnid:iIGML7W4cS88OEzelveyIv-->⑤ 权限管理</button>
+      <button data-page-node-id="8nTAfqn8lPmUu2clAvYnHu" class="tab" data-tab="advanced"><!--pnid:hoWzq31XOSfuGEu1a1xCAb-->⑥ WebView 高级</button>
+    </nav>
+
+    <!--pnid:ExE0Zqv4mjMpTzOpNtb10F--><!-- 应用信息 -->
+    <div data-page-node-id="5wm1HO7zvO9YPrLE44YIKt" class="tab-page active" data-page="info">
+      <div data-page-node-id="mJMTrHTu7Jei8oaSouue0o" class="grid">
+        <div data-page-node-id="qQw3mIf5nyAvX8hLXaJNJk" class="field">
+          <label data-page-node-id="380mrYBKKFFbM1rMacnTHW" for="appName"><!--pnid:Dvl8I8V5raVpFmSCIWgvE5-->应用名称（桌面显示）</label>
+          <input data-page-node-id="zLSxP1Jh6PGTh5jzwLM44S" id="appName" placeholder="我的应用" type="text">
+          <div data-page-node-id="kqGQRq4auDShOfOfn6vufX" class="hint"><!--pnid:Cs1V47j2cH6ZXD9zEevYSZ-->支持中文、Emoji 与特殊字符</div>
+        </div>
+        <div data-page-node-id="JaUZ0Xd7Z9RMGP2dByUjG9" class="field">
+          <label data-page-node-id="1QRqaHDZH4gErD97uV6k26" for="packageName"><!--pnid:6eHB0kcTgoSb9h9Zjgh7hE-->包名 (Application ID)</label>
+          <input data-page-node-id="fpSc0Lal59T01lD8Bsiirv" id="packageName" placeholder="com.example.myapp" type="text">
+          <div data-page-node-id="gih48VRIXgCCZ3hLNF911n" class="hint"><!--pnid:O5JF3iYaf6pwm4kLgzP9al-->格式：com.公司.应用，仅字母数字下划线，至少两段</div>
+        </div>
+        <div data-page-node-id="yaU6u7BGFpB1EiMk8WQpmX" class="field">
+          <label data-page-node-id="bMjf18gf3WsJiaCwZgW7Nk" for="versionName"><!--pnid:xQo0ScBMUV3Y6ANTM1D9EN-->版本名称</label>
+          <input data-page-node-id="EzNxIiA9Su9lnsrNyzCzCZ" id="versionName" placeholder="1.0.0" type="text">
+        </div>
+        <div data-page-node-id="YU5MYyxGVQizWoP9NWkCjk" class="field">
+          <label data-page-node-id="5nzdXev1t9V7fizg1RpTWE" for="versionCode"><!--pnid:kHb2xRgOPqsr89rxVQt8lt-->版本号（整数，递增）</label>
+          <input data-page-node-id="AQUDIvyaInCU4BqHidFSwZ" id="versionCode" max="2147483647" min="1" type="number">
+        </div>
+        <div data-page-node-id="fwZHz2wLB7w4hZhNLYkl0E" class="field">
+          <label data-page-node-id="bpB0oUDCR02pKQNoAjOTIj" for="minSdk"><!--pnid:rlRoXcWNJ2PpJ1h0aKXQra-->最低 Android 版本</label>
+          <select data-page-node-id="XWjaX3dMZm2meMIXhz4Nk2" id="minSdk">
+            <option data-page-node-id="xwqHKelRGJAKMRFgYY4ctM" value="21"><!--pnid:XzTneLoIirxREGWiw3zMce-->Android 5.0 (API 21)</option>
+            <option data-page-node-id="Lteb2Yw3JmxaISXHxBAy06" value="23"><!--pnid:jXKwR6SBtJcJDWfAKNH1Qa-->Android 6.0 (API 23)</option>
+            <option data-page-node-id="9DvmadWolXsiKROl8k9I0w" value="24"><!--pnid:NlM8bAraqR1iAze7ef1Y8z-->Android 7.0 (API 24)</option>
+            <option data-page-node-id="sbQXGkIRjtys7zSKrV4ErS" value="26"><!--pnid:HoWViTg4s26YVb2B42QT77-->Android 8.0 (API 26)</option>
+          </select>
+          <div data-page-node-id="9JJMxyh9vaqTGmC5DUH26S" class="hint"><!--pnid:h7t1AbvBrVdngz63683EeM-->目标 SDK 固定为 28，确保 v1 签名在所有 Android 版本可安装</div>
+        </div>
+        <div data-page-node-id="VeJmHB1TOX6w191hpdwr41" class="field">
+          <label data-page-node-id="eGIFcthsDAS5ZV9uQcC5IZ" for="themeMode"><!--pnid:wnw8Rft5hzsjDqt4Esu8oe-->系统主题样式</label>
+          <select data-page-node-id="wOU8xaj5xd6Fo0FdPOjM6l" id="themeMode">
+            <option data-page-node-id="eEiuHKqrP02VwtoRjb3XqT" value="light"><!--pnid:BATPrEmpkqTbPM5VncX3BN-->浅色主题</option>
+            <option data-page-node-id="GEtK5RVg8gHtQxFay45h0M" value="dark"><!--pnid:86GX9ePPO0LBN2PqmiDyc8-->深色主题</option>
+          </select>
+        </div>
+        <div data-page-node-id="fK6zdBqcbokTXmvP9DTiVX" class="field span2">
+          <label data-page-node-id="SQCXCo1ljFuKGznyGjo3YH"><!--pnid:UyOMuwmG3YhMf5wIe6YJJs-->应用标记</label>
+          <div data-page-node-id="mDXtD1cKtFEavwld5L3OW9" class="list-switches">
+            <div data-page-node-id="xy1eWyk2jA5EXqB4RGgeJV" class="switch-row"><div data-page-node-id="HjnO22WePeywUoh6Md4Qp7"><div data-page-node-id="H6ruiCEWWe4wRQgD9lcCXt" class="t"><!--pnid:VxMGX1PRLrN9b2iSmT2QLK-->允许备份应用数据</div><div data-page-node-id="Kay47plR118DruuuLciW2M" class="d"><!--pnid:MAYTReYkFtJ3Mey2dNqCXW-->对应 android:allowBackup</div></div><label data-page-node-id="E4HMocu1PT9mz0FYmfzoY7" class="sw"><input data-page-node-id="Z50HgZMHEjhD1y1WYVVuHb" id="allowBackup" type="checkbox"><span data-page-node-id="0XEAJDwcRtJk7t2nYvLwK5"></span></label></div>
+            <div data-page-node-id="zhNaLB04octGdA7LJPBMFF" class="switch-row"><div data-page-node-id="sGs8gmYlqILfkf1WB1jYKy"><div data-page-node-id="77stcCjzYzMrakHaBMWVWC" class="t"><!--pnid:qBFkeoWsC1EbvNxSkAjUDK-->允许调试 (debuggable)</div><div data-page-node-id="JzcGNbhK5QFJ9kRetjDdgs" class="d"><!--pnid:SP6avLRvfjcRBAaey08L9C-->正式分发建议关闭</div></div><label data-page-node-id="DJ707RXkimExTK0hZBps6x" class="sw"><input data-page-node-id="qws6u3KkAbuS9VdpfcfYJo" id="debuggable" type="checkbox"><span data-page-node-id="MuZB57141YBNELF1brLljJ"></span></label></div>
+          </div>
+        </div>
+        <div data-page-node-id="bz4Pp42YUx4EBHJLAeBt1v" class="field span2">
+          <label data-page-node-id="dujGL6Z4ym48LsmjIqjXAF" for="certName"><!--pnid:dcc4VP4PR0kqsbfn5DWj8D-->签名证书主体名称 (CN)</label>
+          <input data-page-node-id="X99MCnIB9hM9n2hBvzAXjg" id="certName" placeholder="WebAPK Builder" type="text">
+          <div data-page-node-id="uqyVHo5Tq43MAlrlx2HcyN" class="hint"><!--pnid:JOtlwA7oF13FzSIzlyYJe8-->每次打包在浏览器内生成全新 2048 位 RSA 自签密钥并以 SHA-256 v1 方案签名；同一证书签名的包才可覆盖升级</div>
+        </div>
+      </div>
+    </div>
+
+    <!--pnid:SUuih0iIazFMZ0gnbO8xCr--><!-- 页面内容 -->
+    <div data-page-node-id="85kstboYnUYKNqogYbV3le" class="tab-page" data-page="content">
+      <div data-page-node-id="f1t4oSj9sIwVMTs7X9YpJz" class="field" style="margin-bottom:14px">
+        <label data-page-node-id="FYELjEJlb2mAREuxMYuokT"><!--pnid:fsqApwjEqGP424FQ4OS6th-->内容来源</label>
+        <div data-page-node-id="8FLkJ0g8HnxBMLjgoztfcr" class="seg" id="sourceSeg">
+          <button data-page-node-id="DwmFno28e3XOsbCsiFaeef" data-mode="demo"><!--pnid:cLAfCGzs7o4r3d25SpATDV-->示例页面</button>
+          <button data-page-node-id="NGySDpH3DqjNtivsNY96Qw" class="on" data-mode="file"><!--pnid:XgWyBFlrzVSTnEBFutdeBy-->上传 HTML</button>
+          <button data-page-node-id="Z98eUDGY1oVuHve8vukIGt" data-mode="code"><!--pnid:P5h1tf4L15hkPsarmGw7si-->粘贴代码</button>
+          <button data-page-node-id="NnaXQQmuRWv99z92qYNzmO" data-mode="url"><!--pnid:wdKhbi15HNKWMHe5bevNoE-->在线网址</button>
+        </div>
+      </div>
+
+      <div data-page-node-id="0Yhq9oZOTRzO5vnz3RLcw4" id="pane-demo" style="display:none">
+        <div data-page-node-id="iZCF7LOzWAxBlX9ZmHdZyE" class="drop" style="cursor:default">
+          <b data-page-node-id="sfj2SudlMuajH7VZwbeGPr"><!--pnid:rmqnOWtsoVTUosJAzPoBwS-->内置演示页面</b>
+          <span data-page-node-id="MJtKyO0EOvWU6NH4LVAWI7"><!--pnid:9uWIjj38Nrc1wfGbEzTewi-->包含响应式布局与交互示例，可直接点击「生成 APK」体验完整流程</span>
+        </div>
+      </div>
+
+      <div data-page-node-id="xrWUE8iEhXkV12Ow7mQ7JQ" id="pane-file">
+        <div data-page-node-id="XWlhIAn1E4DktAiKdtX2Mo" class="drop" id="dropZone">
+          <b data-page-node-id="widJNiAjE5wIsPd1dL3J3l"><!--pnid:FMtJP0FrO9fVf9J0Tsl7Ve-->拖拽 HTML / CSS / JS / 图片到这里，或点击选择</b>
+          <span data-page-node-id="qi7678G6IIdnNhoLT2xm5s"><!--pnid:LS5zGMDoT8K8OB40vfZF6s-->支持同时选择多个文件，按相对路径打包进 assets/；主 HTML 将作为启动入口</span>
+        </div>
+        <input data-page-node-id="gLncCC4EZ5JOjDiUSXAZaR" hidden id="fileInput" multiple type="file">
+        <div data-page-node-id="R7tLuJLiWF6pjSOzY8ZJTT" class="grid" style="margin-top:14px">
+          <div data-page-node-id="R7ppdRpaEvwu54rDOJddYf" class="field">
+            <label data-page-node-id="Eqqb6MyFYkGD1W2XY1mLin" for="entry"><!--pnid:wx9kgGhtOCPhibisoVfgxb-->入口 HTML 文件名</label>
+            <input data-page-node-id="tEwyDEJPprCSIU5ysNoQEP" id="entry" type="text" value="index.html">
+          </div>
+          <div data-page-node-id="jECx4hN0LneCAZq7q7nNvP" class="field" style="display:flex; align-items:flex-end">
+            <button data-page-node-id="aUWsw3cjXzcFC9sHkKFnx1" class="btn btn-ghost btn-sm" id="clearFiles" style="width:100%"><!--pnid:rCUOjhsNw39szj33RBJq6c-->清空已选文件</button>
+          </div>
+        </div>
+        <div data-page-node-id="J628vXBXMdcTcHuZ86zAIp" class="file-list" id="fileList"></div>
+      </div>
+
+      <div data-page-node-id="kQhxXpItgfE90Meltq7WPo" id="pane-code" style="display:none">
+        <div data-page-node-id="1v8LNorwBCTQMjMAb0P4uk" class="field">
+          <label data-page-node-id="yqRNBW7IZStyaWepnzIVNs" for="codeArea"><!--pnid:vOZSnqUkdtigNPmZsCWQSz-->HTML 源码（将写入 assets/index.html）</label>
+          <textarea data-page-node-id="i76RqPwatnc9Sq0VJVPKoB" id="codeArea" spellcheck="false" style="min-height:280px"></textarea>
+        </div>
+      </div>
+
+      <div data-page-node-id="BOk6xtG4jNpagskmNMAbi4" id="pane-url" style="display:none">
+        <div data-page-node-id="3KI8R3Bt1PO7IvD6URHWh7" class="field">
+          <label data-page-node-id="kNgO3cIPn17TU8pkTkQWmL" for="siteUrl"><!--pnid:mRb5tT1gc8Io6cFTxpptkT-->在线网址 (http:// 或 https://)</label>
+          <input data-page-node-id="P28AMy9sSnzKOpAbN50lxp" id="siteUrl" placeholder="https://example.com" type="url">
+          <div data-page-node-id="VZUWVBrAjZrvOIjbal3G7Z" class="hint"><!--pnid:WV9vzeCmuokcXFTXjNQVAR-->应用启动时直接加载该网址；需开启 INTERNET 权限。建议配合 HTTPS 使用。</div>
+        </div>
+      </div>
+    </div>
+
+    <!--pnid:dkLr4JGExrScqw6XO3mU8G--><!-- 外观交互 -->
+    <div data-page-node-id="thTaijElhdxNkqWX9h3OF3" class="tab-page" data-page="appearance">
+      <div data-page-node-id="mg0vXZMPEU1BRqJCAnnoLd" class="grid">
+        <div data-page-node-id="M02FEqR04EvMgsl87DJEqN" class="field span2">
+          <label data-page-node-id="MsPMpveF7TdtFcBAnFNlgq"><!--pnid:WxoWkqK3Cnh31qygjAeFg8-->屏幕方向</label>
+          <select data-page-node-id="jZP9TXPbqhv2Ua6zvAnSNI" id="orientation">
+            <option data-page-node-id="WbJG8yjfyq4hMXybaCXBWt" value="0"><!--pnid:aXGCJqsw6rREEgg52jJfVN-->跟随系统（自动）</option>
+            <option data-page-node-id="ydL2r5Ui1dSOAoocBg2d9I" value="1"><!--pnid:ePZLvxdb1svmhAYAy23yaI-->强制竖屏</option>
+            <option data-page-node-id="4vREMVV089K2JwP1ets7gQ" value="2"><!--pnid:DQEoLt1xNuN4fHYc3mDiAU-->强制横屏</option>
+            <option data-page-node-id="vfHkmvYZNbHSNdfs3FcASg" value="3"><!--pnid:giQKoO2yFtyFoDzYpOZAL6-->传感器竖屏</option>
+            <option data-page-node-id="BXMPutwprpaR4ePpRYOHpa" value="4"><!--pnid:hdeeVwKIBpciYktfur3t0j-->传感器横屏</option>
+            <option data-page-node-id="pwtHmkH7i77o4IaqqALBW4" value="5"><!--pnid:XgWEtX00pwV1pVjUZZvtpE-->自由旋转</option>
+          </select>
+        </div>
+        <div data-page-node-id="sLNypU6frjnd9Wrf6U6R24" class="field span2"><label data-page-node-id="A9vX4yrUwvWIi3cp5qedj2"><!--pnid:463OFqHTlIrOidXNuhj5JH-->外观开关</label>
+          <div data-page-node-id="BeQRnJhjcoJRzYHGTfTHgW" class="list-switches">
+            <div data-page-node-id="xE6QYZx8kE8ANfDrLGqufq" class="switch-row"><div data-page-node-id="Z0PTNP62DfS7NuYDBG804x"><div data-page-node-id="lqRsQKQidlpgQKJ4nKQ4Un" class="t"><!--pnid:ZIqySRVWct5wpPmOTOFJNB-->全屏模式</div><div data-page-node-id="NF8d4kvv0VGtGzw0FsBXDp" class="d"><!--pnid:qUu49RxIPnq5jkamFECbLq-->隐藏状态栏，沉浸显示</div></div><label data-page-node-id="UxBsUVmpuYttPVcvuBXeEe" class="sw"><input data-page-node-id="ownbXd9S24fDZwVHohD4FG" id="fullscreen" type="checkbox"><span data-page-node-id="BTMFLSqvQMT6AweZoymPPk"></span></label></div>
+            <div data-page-node-id="2bQJEfmKPOvZH31H7p6opB" class="switch-row"><div data-page-node-id="cnHUg8aJwtyF1nVbth26SB"><div data-page-node-id="6klVu45tyiNp15mfVut4Fc" class="t"><!--pnid:a6dEkEYM0oQGjxzEzO1L9s-->显示加载进度条</div><div data-page-node-id="W3hMqZAZLNhawR4BJA7KRY" class="d"><!--pnid:ubffeaCS1UfQ2gtQZuFJei-->页面加载时在顶部显示水平进度条</div></div><label data-page-node-id="bdkLXuefm2ShwM5ymCcEpR" class="sw"><input data-page-node-id="pbIP1Mp5hoI0nUE7zWJY9Z" checked id="showProgress" type="checkbox"><span data-page-node-id="WqJI3VqvjhPjK7wdEXRZEa"></span></label></div>
+            <div data-page-node-id="vCtMQKMbGTCFLjI2y0GUKS" class="switch-row"><div data-page-node-id="yAJpVBQqWgfHNrkHg67OOz"><div data-page-node-id="OLQh7rxU9JNQ8GFQXPc81q" class="t"><!--pnid:eG0O83wlzfVMDA5q7pTgP2-->启动闪屏</div><div data-page-node-id="TD8750LiWP1O2UZTJmptlU" class="d"><!--pnid:Z9QP60Qm3dIwhI21x7OJeJ-->加载完成前展示图标与文字</div></div><label data-page-node-id="D3uMVZfO3Fn6wq7EGBlRbI" class="sw"><input data-page-node-id="KlKm8rYvPXfMHRSw974X9b" id="splash" type="checkbox"><span data-page-node-id="dm7vuGlHmn1VVy8FxlCB2b"></span></label></div>
+            <div data-page-node-id="E3dRRvGNNPR1KSbK0J5onf" class="switch-row"><div data-page-node-id="FDHDr1n29WeTeOX2zzKZTy"><div data-page-node-id="4IZOduv1xRv7vMOSpZjDcV" class="t"><!--pnid:UZr1vxJ3XCp4lKnKXyWJZl-->屏幕常亮</div><div data-page-node-id="UJ9KB5jXHWAlZcQ8xTqNCy" class="d"><!--pnid:BRPKUshXAJXQYFbQHw4sLZ-->防止使用时自动息屏</div></div><label data-page-node-id="BH7JchSfVKgHtsOaO9Pe4x" class="sw"><input data-page-node-id="AKwUPq8Wlzal9GxX6ZRslw" id="keepScreenOn" type="checkbox"><span data-page-node-id="lHwm34WGDcP58sKjqs1VsF"></span></label></div>
+            <div data-page-node-id="N1SUd8ZxFrkFHcE6NiIkgu" class="switch-row"><div data-page-node-id="oSIXxvky2CGNGKg8cv5dba"><div data-page-node-id="EIZuAuvhzHSOwXW0iQgqXP" class="t"><!--pnid:JoeAdSVzrR2G9JkRn7H2tx-->浅色状态栏图标</div><div data-page-node-id="WKMxFwOTagpIN32QLuKKhv" class="d"><!--pnid:LpiCGbrsiLLw0VsJipjNv8-->状态栏背景较亮时开启 (Android 6+)</div></div><label data-page-node-id="exCWC2D0CBUTGmxSBiZP0K" class="sw"><input data-page-node-id="fPpUAPfxsso3ZqsjLOd4I7" id="lightStatusBar" type="checkbox"><span data-page-node-id="jB90u0KjXu6WHFNwD6G9MX"></span></label></div>
+          </div>
+        </div>
+        <div data-page-node-id="fQJyl4xkpbpoxRTshMWyxU" class="field">
+          <label data-page-node-id="RmbJwKB9aAsz3jszXZNqgv" for="statusBarColor"><!--pnid:qqUKFB1YX1bdX022OMXPb5-->状态栏颜色</label>
+          <div data-page-node-id="4jO0urwU0f7mgxICHGqdOM" class="color-box"><input data-page-node-id="OnL6HsT3CT7yrv3f6GvLqI" id="statusBarColorPick" type="color"><input data-page-node-id="XMDCNfkBIgO2YGFlXPZ5Pj" id="statusBarColor" type="text"></div>
+        </div>
+        <div data-page-node-id="Dy6egr5NKSyIWS6u9WFoxZ" class="field">
+          <label data-page-node-id="RzJjbW0zGI21cAkMtdmCFi" for="backgroundColor"><!--pnid:bOuWwbssHsSl9DBvVeuHLw-->页面背景色</label>
+          <div data-page-node-id="rogBCEYGzq1glgorCqnZEr" class="color-box"><input data-page-node-id="el3eWa6xp5tNDMFDTTHaej" id="backgroundColorPick" type="color"><input data-page-node-id="gr9LufMs2r1SIeBFwILon3" id="backgroundColor" type="text"></div>
+        </div>
+        <div data-page-node-id="qhSrvc1MoIPn28IJgXgB6C" class="field">
+          <label data-page-node-id="hM8993YJSUJOmgSMNsFRHS" for="progressColor"><!--pnid:N0ZOSaYyIuU1F2aQgTw1qu-->进度条颜色</label>
+          <div data-page-node-id="sbhQzFemijkm87KRycOmw7" class="color-box"><input data-page-node-id="Z6uxrjKDOpxSyQD829fEUT" id="progressColorPick" type="color"><input data-page-node-id="zV3f4sDyubgXAsG1mamZBZ" id="progressColor" type="text"></div>
+        </div>
+        <div data-page-node-id="kLDu3R7wDmXoG4F4YZ7cyB" class="field">
+          <label data-page-node-id="AqfhQN3GT3YCsDbKfZmZdu" for="backButton"><!--pnid:wu5NFOsX01FUsOwx07XoAi-->返回键行为</label>
+          <select data-page-node-id="7m8qRWDpjnZONgtJTDfe2u" id="backButton">
+            <option data-page-node-id="DxOuuTY9UWIE5WUBBy0NWx" value="exit"><!--pnid:2mvIBdAicjCCiOcKNZwo2f-->直接退出应用</option>
+            <option data-page-node-id="RMpASXuBFvmeNqBDiVe1Vn" value="web"><!--pnid:IoTIK7YdwQNqs9zSsQxYSI-->优先网页后退，无历史则退出</option>
+            <option data-page-node-id="6xsbVzCfwkJUHdqyaceZ3o" value="disabled"><!--pnid:vt3kcPInLpw2Ts5NteWE2l-->禁用返回键</option>
+          </select>
+        </div>
+        <div data-page-node-id="PZiodT6N3nbotfBuoypvXT" class="field">
+          <label data-page-node-id="y3JCshQcRteD1ZlgaLo1w0" for="splashColor"><!--pnid:RTVfWk81XCPu0uBbl1pqrc-->闪屏背景色</label>
+          <div data-page-node-id="Voex2p9afUaCHsmY97iT3w" class="color-box"><input data-page-node-id="wpivEOxZa44hRAi8xwzIC8" id="splashColorPick" type="color"><input data-page-node-id="hZptDm596tssPHHPCBJtLl" id="splashColor" type="text"></div>
+        </div>
+        <div data-page-node-id="Q87DrXqm4199QyHOogY3I4" class="field">
+          <label data-page-node-id="bK1AvsYbJagKLYoTre8KmL" for="splashText"><!--pnid:cMfr9BEil2TgWAzqdXnhH4-->闪屏文字</label>
+          <input data-page-node-id="tTgMfNtnf1u70aACKsy6Oo" id="splashText" placeholder="留空则仅显示图标" type="text">
+        </div>
+        <div data-page-node-id="u4aSImcPWzf4O1oo7NfMKW" class="field">
+          <label data-page-node-id="8fx8LqI9JXyR4YWRSu2KUr" for="splashTextColor"><!--pnid:sdPEYpL8lz7bdsIEsZEI5r-->闪屏文字颜色</label>
+          <div data-page-node-id="LLHVQivNr3y8YQ0SvEXC3O" class="color-box"><input data-page-node-id="5jX5i2NvnkmKBQ6JDioJr4" id="splashTextColorPick" type="color"><input data-page-node-id="tQOqkyGNReQeM1BIlJmYGo" id="splashTextColor" type="text"></div>
+        </div>
+        <div data-page-node-id="XlsR6tuloDk8fs2GfamSjg" class="field">
+          <label data-page-node-id="QZ65JRnHU0Zz6wltvhI953" for="textZoom"><!--pnid:FcnOaJ9gHfOaEH69yDox2g-->网页字体缩放 (%)</label>
+          <input data-page-node-id="r0EeMTRNLP5arlIjtqEYFJ" id="textZoom" max="300" min="50" step="10" type="number" value="100">
+        </div>
+      </div>
+    </div>
+
+    <!--pnid:wr7NXwRwClJgmoMimR86zf--><!-- 应用图标 -->
+    <div data-page-node-id="9xJNIwsd3KIhVzspeiheIw" class="tab-page" data-page="icon">
+      <div data-page-node-id="K3DeSFjQkoWmpOQYZLTPV9" class="section-title"><!--pnid:O2DMRl6elojmE4t8aqfxbq-->自定义桌面启动图标</div>
+      <div data-page-node-id="b8ULYQoLeL67mqKQ55qxjg" class="icon-card">
+        <img data-page-node-id="Q1hfnhvhiv4VziP5n0lK01" alt="图标预览" class="icon-preview" id="iconPreview">
+        <div data-page-node-id="cF50llGU6etnrL4jpPPcI9" style="flex:1; min-width:0">
+          <div data-page-node-id="szScHxcGc8FR1jir9qt4Om" style="font-weight:700; margin-bottom:4px"><!--pnid:QPVMGvDj7lmqQNfWU1EgPy-->启动图标（512 × 512 PNG）</div>
+          <div data-page-node-id="e1tJrYdV0v4asavLBZfCpA" style="font-size:12px; color:var(--muted); margin-bottom:10px"><!--pnid:PtEbPQuPyIAkjuQzcz5tEa-->上传图片或输入文字生成，直接写入 APK 的 res/drawable/ic_launcher.png</div>
+          <div data-page-node-id="q5VS8pkAokKVA1SOBNQ6cs" class="row">
+            <button data-page-node-id="qHTZm08dFuuJDxoucigDYQ" class="btn btn-ghost btn-sm" id="iconBtn"><!--pnid:LMW3iGBYKikHbGXlQ1azmI-->上传图片</button>
+            <button data-page-node-id="KNlpIEXaXHlEjS6BawtoSC" class="btn btn-ghost btn-sm" id="iconReset"><!--pnid:TSsHyfDnUu7jQyNunqWn6x-->恢复默认</button>
+          </div>
+          <input data-page-node-id="70Z0WNboVwdabQEriqhcTt" accept="image/*" hidden id="iconInput" type="file">
+        </div>
+      </div>
+      <div data-page-node-id="TFs1wRiMWVh3vTQccUUEgi" class="icon-mock">
+        <img data-page-node-id="aEBQL0P5Qaol4if1MC8Hyv" alt="桌面效果" id="iconMockImg">
+        <div data-page-node-id="wk0QVxIpkJDeWLlS99i0rq"><b data-page-node-id="El7IQaDAB2NNlNriAdiQIm" id="iconMockName"><!--pnid:mj1J2ZZWWhwu6laFIRqT4g-->我的应用</b><span data-page-node-id="irozzh4PRGvHw6S3Pecb2Q"><!--pnid:f4zM19es1L8tjwNU9tmouU-->桌面图标显示效果（方形直角）</span></div>
+      </div>
+      <div data-page-node-id="vBjnY6ehNA84hBBoVc0bp9" class="divider"></div>
+      <div data-page-node-id="1kZr8YnONVIu642o3tjGHy" class="grid">
+        <div data-page-node-id="L1dZpH9XXUWqj6Rnt2izkI" class="field">
+          <label data-page-node-id="AKEtGS7O5Aw5sbjdzCEDiz" for="iconFit"><!--pnid:CuOPYpU7jnx8KO1O15fz0i-->图片适配方式</label>
+          <select data-page-node-id="xungFLfOFApFcGkEZwUYTz" id="iconFit">
+            <option data-page-node-id="EifsbvD2va1wUcLpPoIzhq" value="crop"><!--pnid:F4FivzQNybLvOTSFMSYqMk-->居中裁剪填满</option>
+            <option data-page-node-id="ebwbp80H7rzdmO4PSEz4Re" value="contain"><!--pnid:knB6LpCzaT7M9MNrboSesH-->完整适应并留白</option>
+          </select>
+          <div data-page-node-id="0YogMkMfJpH3Oxwe6zdKY1" class="hint"><!--pnid:KHbmn6tMSV66KfMX2J4VCE-->修改后重新上传图片即可按新方式生成</div>
+        </div>
+        <div data-page-node-id="Coj6kxjwwHLOkdi9C5wwAn" class="field">
+          <label data-page-node-id="m1A42gnCrWTduuV0FtUatW" for="iconBgColor"><!--pnid:pCcnPhNcLwZV38x62o5VGa-->留白背景色</label>
+          <div data-page-node-id="BxZi2lO4jHjjlJPKqClAjk" class="color-box"><input data-page-node-id="ByNnzdMQ6IXDNNQeQcE8or" id="iconBgColorPick" type="color"><input data-page-node-id="LaqTOJTzwOEzBPYfCYEYfz" id="iconBgColor" type="text"></div>
+        </div>
+        <div data-page-node-id="c14pkUlkoaCbvbtYzQK5UD" class="field span2">
+          <label data-page-node-id="Ckug4HrS1C08hy6vtR3jsn" for="iconText"><!--pnid:YJuY5h8jD34IqgdZTvRamS-->文字生成图标（输入 1–2 个字符）</label>
+          <div data-page-node-id="ZSgkwzuFyb6tjWaF5ATMTK" class="inline-form">
+            <input data-page-node-id="DuFNgU07PN3g5LvgFSoW0Q" id="iconText" maxlength="2" placeholder="例如：星" type="text">
+            <button data-page-node-id="gam1pFiQgA7kCBQyXZoG0o" class="btn btn-ghost btn-sm" id="genTextIcon"><!--pnid:IZhm5oDDsa7zcrVQxtVXMv-->生成图标</button>
+          </div>
+          <div data-page-node-id="KLiNMgb7p5af1hAmJmh6X2" class="hint"><!--pnid:s65FXEowrHuqOfNQHy550A-->以留白背景色为底、文字图标字色为字，生成 512×512 PNG</div>
+        </div>
+        <div data-page-node-id="LxQIf5Fcs5Cta3ysEmP1nM" class="field">
+          <label data-page-node-id="BInrCgQFV9WyS0obsHeXBH" for="iconTextColor"><!--pnid:KyWVAKUDSlYxjBh2MFOkoz-->文字图标字色</label>
+          <div data-page-node-id="DuDq4p5zJMdmalbn1cVs6b" class="color-box"><input data-page-node-id="vaZjr40ZBEmRcH7DU6VI5j" id="iconTextColorPick" type="color"><input data-page-node-id="uaTiO0PT0FiWIYvA93idPQ" id="iconTextColor" type="text"></div>
+        </div>
+      </div>
+    </div>
+
+    <!--pnid:1bkbesVCtQjNCQXJVWJ60w--><!-- 权限管理 -->
+    <div data-page-node-id="nYQeICBAfyhdxULQsd1u9f" class="tab-page" data-page="permissions">
+      <div data-page-node-id="nl1HscZkScHWv2qeV7LJ8F" class="section-title"><!--pnid:8TbpUHCve8acvbA4GQonJP-->已启用权限（点击 ✕ 移除，实时写入 AndroidManifest.xml）</div>
+      <div data-page-node-id="fBCjX8RPp8HyRcMHA7OH9N" class="chip-list" id="selectedPerms"></div>
+      <div data-page-node-id="tSDmp5BiyyisSiGlCZbB1H" class="inline-form">
+        <input data-page-node-id="NPF8sBGfyfDCoCPDUhGQmS" id="customPerm" placeholder="自定义权限，例如 com.example.permission.MY_PERM" type="text">
+        <button data-page-node-id="7AwolIwxBxIiAvQpnikY0U" class="btn btn-ghost btn-sm" id="addPermBtn"><!--pnid:yPkW5ZNGTKo6EVu4T51Wjv-->添加</button>
+      </div>
+      <div data-page-node-id="F3TCJNV9SRk71yyhwnbJ5A" class="divider"></div>
+      <div data-page-node-id="CjqE22YaaEPO8p49baUIsW" class="perm-toolbar">
+        <input data-page-node-id="fjweS1g8OAt0X4IhpkNnDc" id="permSearch" placeholder="搜索权限名称或说明…" type="text">
+        <button data-page-node-id="h6XVLA7Lf9sRrfmYn3FRDH" class="btn btn-ghost btn-sm" id="permSelectAll"><!--pnid:XiQkIESXs83nLigJ2KhzcW-->全选</button>
+        <button data-page-node-id="TUBGEBFWFtZqWHkCDiPWeX" class="btn btn-ghost btn-sm" id="permClear"><!--pnid:QMBoHpmUNoU0CwJMeeNkDg-->清空</button>
+      </div>
+      <div data-page-node-id="MI6D3OeYvkvhh3XYLUrjk0" id="permGroups"></div>
+      <div data-page-node-id="2L3cbKHGdyb3nknCs1mESl" class="hint" style="margin-top:10px"><!--pnid:Vka6SvU0J2pbkeYxnhNw7h-->标注「运行时」的危险权限会同步写入 app-config.json，在 Android 6.0+ 首次启动时自动向系统申请授权。</div>
+    </div>
+
+    <!--pnid:VFTEx3gwHmjOHFGpnQoJ19--><!-- WebView 高级 -->
+    <div data-page-node-id="U3LRbsnNuwaFS3lw0o4Yde" class="tab-page" data-page="advanced">
+      <div data-page-node-id="zvk3IeZoCs9Ngoh2Yi4z69" class="grid">
+        <div data-page-node-id="jUFuaJyQwlHpvtgxN0kqmY" class="field span2">
+          <label data-page-node-id="hCaB5LMZ538tUDObx1HkTO"><!--pnid:W2rdse8bV0BjP9zstbqgun-->WebView 能力</label>
+          <div data-page-node-id="1GI2WWUbU1LJ3q4SMtL3fh" class="list-switches">
+            <div data-page-node-id="UE3INBEH2qdGKFRvVRbmBO" class="switch-row"><div data-page-node-id="RjL5fXnZd5pYb5I1CqVZZ4"><div data-page-node-id="IGEQiJj8w7y7vez52GjooT" class="t"><!--pnid:3pyGBRwyKifFuQHswUeVRy-->启用 JavaScript</div><div data-page-node-id="pSN4T6T4IOCrRZls3QKjcU" class="d"><!--pnid:X7n3sDYUKyfi74q1DlZmrW-->绝大多数网页应用需要开启</div></div><label data-page-node-id="i3hQY17FHVEcbeE9oTXUc1" class="sw"><input data-page-node-id="OcwZjeiCLlDJvQu8Tmw0vV" checked id="javascript" type="checkbox"><span data-page-node-id="m52DCavdf8AOeiwm7ASbSd"></span></label></div>
+            <div data-page-node-id="dmT1SQNNQ3h4Y7jPsWlnll" class="switch-row"><div data-page-node-id="zBtY3ICLhbtqJydzrpJgXi"><div data-page-node-id="1gHd24LbXxMetIPmKocu2b" class="t"><!--pnid:ppdFHBn3gJS738ftsMcOCW-->启用 DOM Storage / Database</div><div data-page-node-id="AT2URXd2J1kWBX8FpgM5x8" class="d"><!--pnid:5LXcMe1RdAeJOwOWvnnc4N-->支持 localStorage、IndexedDB 等本地存储</div></div><label data-page-node-id="BvYVyb3Xp2l67gaZWV2Ajv" class="sw"><input data-page-node-id="fbz7se7sRgms16PbY0SKbd" checked id="domStorage" type="checkbox"><span data-page-node-id="oyX7lnZOjzqFxS04qrmiwK"></span></label></div>
+            <div data-page-node-id="YrWlEGepv6MLCtwk5Uctut" class="switch-row"><div data-page-node-id="34BwYB4niWSoaZnMVhxwHc"><div data-page-node-id="X8oN1F7ggMl4QOC1qHKJ6U" class="t"><!--pnid:7hi3msWyXI92FCvAl3D7CO-->允许访问本地 assets 文件</div><div data-page-node-id="TZJyHrBzW6luTLGUoTL2Qr" class="d"><!--pnid:k6WzQmwlwRMWA7NLQQzgR7-->加载包内相对路径资源</div></div><label data-page-node-id="1DnyRuXo3vX7WImvOEfzWV" class="sw"><input data-page-node-id="x3lcKw1ADSTlPkEdt80Jnk" checked id="fileAccess" type="checkbox"><span data-page-node-id="yzMGdYos60zHVcfhug93f0"></span></label></div>
+            <div data-page-node-id="iwjdpmjJGQKda7WWRNsBtg" class="switch-row"><div data-page-node-id="bfEkdloiAXfrOdsPwkI1OS"><div data-page-node-id="dfBHpn9M9zKAfbjChCIzXm" class="t"><!--pnid:nQtKSu6x4gNKWvEBhgRSfj-->允许 file:// 跨域访问</div><div data-page-node-id="78rp93TV4bVSYfNes4kEp8" class="d"><!--pnid:ogm77wUUYiRRJfbtf0hy6x-->允许本地页面读取其他 assets 文件</div></div><label data-page-node-id="rnKLSpZ6kaqCLqwcnHeoEG" class="sw"><input data-page-node-id="aaejCrApZNfYwywc6YHxf0" checked id="universalFileAccess" type="checkbox"><span data-page-node-id="o6vweRRrX1GelmT9ou6Iud"></span></label></div>
+            <div data-page-node-id="MExc2pJmA77jxsqWPCYmhL" class="switch-row"><div data-page-node-id="vZUVXHTTGYB02lRdi9F9WU"><div data-page-node-id="eSizJrFD5LpVGcaCxN4G54" class="t"><!--pnid:8S48HjXuyKpN9ncMU0OhNw-->允许网页申请相机 / 麦克风权限</div><div data-page-node-id="e3uWA6yM6mBPTkcTyt46kH" class="d"><!--pnid:pIzFdlE9RSJMxh1csHEg7G-->WebRTC getUserMedia 授权</div></div><label data-page-node-id="ttzaRbpMzPWSa6OaB4uf3H" class="sw"><input data-page-node-id="UoFWiPF5mK6CPMFSQjv5qI" checked id="grantWebPermissions" type="checkbox"><span data-page-node-id="6MTxEVczm3CteOyrAmnIBA"></span></label></div>
+            <div data-page-node-id="C71NUgo4yBLWHJqZowIKOy" class="switch-row"><div data-page-node-id="Xeg6gkodb28O838Lkv47J5"><div data-page-node-id="1Qgbh3Mjh43CQDCMce4vZD" class="t"><!--pnid:aIFvfyIUyj8x5qExwENbeH-->允许缩放手势</div><div data-page-node-id="FxVAon3SMbG2oIooMvtkEF" class="d"><!--pnid:Ivx7i4qK1tl4UKkcYbWVQx-->双指缩放，隐藏缩放按钮</div></div><label data-page-node-id="dBUSQ8vffsyhayVms4p1CU" class="sw"><input data-page-node-id="ni9MWpIr96Hi7CCV93E2Wo" id="zoom" type="checkbox"><span data-page-node-id="mReNaj8lBUIGHINyfQIvaN"></span></label></div>
+            <div data-page-node-id="YnQqGlbxgHt19d8jnM5UzZ" class="switch-row"><div data-page-node-id="cEFtUNiR9M8bZEtJKMam5T"><div data-page-node-id="RKTgQd9Htdk7yMRW5BdZxL" class="t"><!--pnid:ayq1mP4UryVJjqme7jN1RH-->宽视口 / 概览模式</div><div data-page-node-id="0NgCYOSDiGrKO4168yT543" class="d"><!--pnid:i5Xpwb3rjcAZRxK9KN8sv0-->适配桌面版网页</div></div><label data-page-node-id="WFVAbHEIP5kNCxgD4PcQOw" class="sw"><input data-page-node-id="PqHDzbfvVQ02V0XtJhufF1" id="wideViewport" type="checkbox"><span data-page-node-id="ZrOoBWPN2lQmtqSvgum097"></span></label></div>
+            <div data-page-node-id="QSaX6pOzgxIUU5Kw3cYCPi" class="switch-row"><div data-page-node-id="54TWpjk6L0rJ1riCR4UbF1"><div data-page-node-id="oyqHudZf7hx09MAZM7SK2v" class="t"><!--pnid:53dVyJUZIvDV7Cv3OErjzu-->启动时清空缓存</div><div data-page-node-id="eUxQBho4d3qzD2NyDWNyKl" class="d"><!--pnid:5I5SGuzWjUK9K91iUD9blb-->禁用缓存，始终加载最新内容</div></div><label data-page-node-id="rB8TR1A5cn8tAcRwXICZBD" class="sw"><input data-page-node-id="zcwhc8EIPU4UhZ3z4PqZrk" id="clearCache" type="checkbox"><span data-page-node-id="909BbCNC7q4wJbsDMJECVg"></span></label></div>
+            <div data-page-node-id="kUrWWOd3p3dUo5CKhLcvq4" class="switch-row"><div data-page-node-id="EXP1x6SuhXUH7GA0Lugl4b"><div data-page-node-id="TIWYrHz886HbnYOob7Rh8I" class="t"><!--pnid:nBFVwFVvXw94sK4XOTh4kC-->忽略 HTTPS 证书错误</div><div data-page-node-id="aN2sPtIQnsO9vHvkjtFF32" class="d"><!--pnid:WMrVMtn4SXeSrOjZe3D32B-->仅用于自签名证书的内网测试环境</div></div><label data-page-node-id="YJNfRTcbMTAreslCHM4XZT" class="sw"><input data-page-node-id="9ardvSpwWc5wkiwntE4RrY" id="ignoreSslErrors" type="checkbox"><span data-page-node-id="91a0KEHXOMpRr9D7GSwqel"></span></label></div>
+            <div data-page-node-id="caaLyh5tUH2RKBa4zaddhj" class="switch-row"><div data-page-node-id="YaUaFKUeNE0eJhQprggD4N"><div data-page-node-id="GJpVIwDxcwscaDmKw0XGHo" class="t"><!--pnid:LaaFOADAqFXfUoYWPWD5BG-->允许打开外部链接</div><div data-page-node-id="WPAjOB5O70GqzJlmYwwPLE" class="d"><!--pnid:EaYT9XxoAK6x47n6y0N7lx-->关闭后仅允许访问同一来源地址</div></div><label data-page-node-id="P0PgzEhuGJHXWA127SBGQb" class="sw"><input data-page-node-id="4WaflUQWeXQvvIY7CVuwW9" checked id="allowExternalLinks" type="checkbox"><span data-page-node-id="OzcXCzjoyWASFtoczT8HfC"></span></label></div>
+          </div>
+        </div>
+        <div data-page-node-id="AVvX9cO4vNe4WOgwHoI6wv" class="field span2">
+          <label data-page-node-id="XBxwL4zh9iAeHsnbOfI9G5" for="userAgent"><!--pnid:brSUqzZeYPbmbkh5ki1tze-->附加 User-Agent 标识（可选）</label>
+          <input data-page-node-id="3GutG91PzQFHWvpcAxeOGa" id="userAgent" placeholder="例如 MyApp/1.0" type="text">
+          <div data-page-node-id="kA6RAMcV8sKfJcz5PFZAWu" class="hint"><!--pnid:m22HH6mJX2vHjDacuaaMPd-->会追加到系统默认 User-Agent 后，便于服务端识别客户端</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside data-page-node-id="hNaxIGCJJ2oKcV0R4EZA1O" class="panel sticky">
+    <div data-page-node-id="NsrRS7aYOS7snbQQhwChir" class="preview-head"><b data-page-node-id="ZEDUBn8uv0clIO4w08BBvE"><!--pnid:NNtS5qGeL8sExIo6vVBgPM-->实时预览</b><span data-page-node-id="vwCkm3hznygIKiRynpwJtX" style="font-size:11px; color:var(--muted)"><!--pnid:JkDVX7VUGWWYdEYsKfJEV0-->模拟 Android 显示效果</span></div>
+    <div data-page-node-id="Ah55RRfsEwUgVhbMvFbrRq" class="phone-wrap">
+      <div data-page-node-id="dv9u3uADpZ7mXhXIMWNKvL" class="phone">
+        <div data-page-node-id="oT0A0GkNeZHugYQKDF7tiL" class="phone-status" id="phoneStatus"><span data-page-node-id="TJK6A1OnztJOgtrSbDSWaB"><!--pnid:GcjWZLn4AKGfLE5g7R9ABs-->9:41</span><span data-page-node-id="wcNhgrJTBo60OY2KdWixTa"><!--pnid:eANbwVhUbUSGKn78iPYmKa-->●●● ▰</span></div>
+        <div data-page-node-id="AI9v87hDEcvDSS3FatYcFO" class="phone-appbar" id="phoneAppbar"><img data-page-node-id="RQh8LDYv03VWiaBm1VREOy" alt id="phoneIcon"><span data-page-node-id="PTdF0yZTkJdN5yj4w3KSif" id="phoneTitle"><!--pnid:U0GujWgtNxULUsUHntaxeE-->我的应用</span></div>
+        <div data-page-node-id="WAiESkQPqx0X8PUQn8IrQ4" class="phone-screen" id="phoneScreen"><iframe data-page-node-id="bjKbHz4Ehzoqr45FE19Mvn" id="previewFrame" sandbox="allow-scripts allow-forms allow-popups allow-modals"></iframe></div>
+        <div data-page-node-id="VEDc2O0Kt7odqLlid1AWki" class="phone-bar"></div>
+      </div>
+    </div>
+    <div data-page-node-id="ZnYTbUmzie8BNr8Zrq8ra7" class="build-area">
+      <div data-page-node-id="fXfM8cEZVI2PiZz8RLcwW0" class="summary">
+        <div data-page-node-id="03iCG8od4rt5YGnE9qzHWR" class="sum-item"><div data-page-node-id="s1MkZNNIOlXpX9bEwcFVqg" class="k"><!--pnid:UlFbv2an0BRquos3Y3egK7-->包名</div><div data-page-node-id="tvYlI5wkczCWlkARgaBy8x" class="v" id="sumPkg"><!--pnid:xZYrf3Gta5QIcLTVkckH22-->—</div></div>
+        <div data-page-node-id="JJB9xutX1iaV1Cjr216cXS" class="sum-item"><div data-page-node-id="s0h9VTcvttYnov1R9FNXAc" class="k"><!--pnid:j1DyUzrppX0rRjjOywNB1m-->版本</div><div data-page-node-id="GCzW1KClxXWzmE2ykhPtG5" class="v" id="sumVer"><!--pnid:rFR1l2b8IK8EGu1RJbLk1d-->—</div></div>
+        <div data-page-node-id="WhWd3JVd20yAgiAjasPhVw" class="sum-item"><div data-page-node-id="8G4eoNlTXQBz9sxR0qBkQ1" class="k"><!--pnid:iBFGMAMnlYhcpqAYGBAuHb-->权限 / 资源</div><div data-page-node-id="2eorQToUnkNJv96hmjeuVF" class="v" id="sumRes"><!--pnid:StNbSLkjDFYgvwnyVejLhM-->—</div></div>
+        <div data-page-node-id="HwvIJc2mrRanLUgFrzxJuu" class="sum-item"><div data-page-node-id="2twuIA2RoHntD3hwnuVFsN" class="k"><!--pnid:uS4jBWvq3uP2obCsSFKDrH-->签名方案</div><div data-page-node-id="Xo0fUzEtSmcqEnF1AACfR7" class="v"><!--pnid:2qeH6GFVib2m5c3f24ZrdY-->RSA-2048 · SHA-256 v1</div></div>
+      </div>
+      <button data-page-node-id="GkwCagT3f9xwhJwumlx3Gz" class="btn btn-primary" id="buildBtn" style="width:100%; padding:13px"><!--pnid:wRR5WQsbn13g4ainlkidiI-->⚡ 生成 APK 并下载</button>
+      <div data-page-node-id="B7DTOwlKvV4tdAjxZObeec" class="progress" id="progress"><i data-page-node-id="JIqnSQUsSUTGygRGaar5ek" id="progressBar"></i></div>
+      <div data-page-node-id="O8FMuGv3ujHoXvd59K4GU7" class="status" id="status"><!--pnid:0byS3SkXxGsEvz1nLW5SZs-->准备就绪，所有处理均在本机浏览器完成</div>
+      <div data-page-node-id="jXVpxhRNA0lN7FhB4gYN7t" class="log" id="log"></div>
+      <div data-page-node-id="LgxRSw6LXbe9OZrXB7Tmci" class="actions">
+        <button data-page-node-id="lfmIf05lEzZqL6vaQT7tlV" class="btn btn-ghost" id="exportProject"><!--pnid:ZesMLMDn7U8usRciMATsNa-->导出 Android Studio 工程</button>
+        <button data-page-node-id="yyeT3eqGQlAg2Iq0auvWxr" class="btn btn-ghost" id="exportPwa"><!--pnid:dYvh7BBXWiasUnmsW8F45P-->导出 PWA 安装包</button>
+        <button data-page-node-id="spYmDdbZ0cH9S9oEBa3QQR" class="btn btn-ghost" id="exportConfig"><!--pnid:Wjzismt60oYlStBAtRQKow-->导出配置 JSON</button>
+        <button data-page-node-id="nyQoYqqhfxdOQw0lwBd4uA" class="btn btn-ghost" id="importConfigBtn"><!--pnid:unu4yz1fBhBzJejpjf7tk8-->导入配置 JSON</button>
+        <input data-page-node-id="4kS4XKEGoiys0W9iraYuEV" accept=".json,application/json" hidden id="importConfig" type="file">
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div data-page-node-id="VUqhuJv2Uz0AWrd5yfFErc" class="foot">
+  <b data-page-node-id="V7eGN8OYmRLRFLWxtgAnZz"><!--pnid:tqyCEQ36MHOp9aI2YbXDEV-->说明：</b><!--pnid:VdZFNo3QZ6IUc7bsirSGNy-->生成的 APK 为 WebView 壳应用，将你的 HTML / CSS / JS / 图片资源打包进 assets 并在 Android 应用中加载；也可直接加载在线网址。
+  应用属性（名称、包名、版本、权限、图标、屏幕方向、主题、状态栏、闪屏、返回键行为等）在浏览器内写入二进制 AndroidManifest.xml 与配置文件，并使用本地生成的 RSA 证书完成 v1 (JAR) 签名。
+  <b data-page-node-id="xfONeAWItJutz6OGeRV8QT"><!--pnid:N630FE4qZw1wZVjWSRim60-->注意：</b><!--pnid:5K1CMS5E0KPCFqdbUSWKdO-->自签证书适用于测试与内部分发；上架应用商店时请使用自有 keystore 重新签名。导出「Android Studio 工程」可获得完整源码进行二次开发。
+</div>
+<div data-page-node-id="BHfqGFmmIy0NTxEKH6e4jQ" class="toast" id="toast"></div>
+
+<script data-page-node-id="vlPDQAyKlO9BZEQKjOMBRG" data-pnid-children="kaGOwnmcx3kNIsM5yN6T9i">
+/* WebAPK core: AXML builder + ZIP packer + APK v1 (JAR) signer.
+   Shared by the single-file HTML tool and Node verification harness. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.WebApkCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const te = new TextEncoder();
+  const td = new TextDecoder();
+
+  function u16(v) { return [v & 255, (v >> 8) & 255]; }
+  function u32(v) { return [(v >>> 0) & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+  function cat(...parts) {
+    let n = 0;
+    for (const p of parts) n += p.length;
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  function chunk(type, body) { return new Uint8Array([...u16(type), ...u16(8), ...u32(body.length + 8), ...body]); }
+  function xmlChunk(type, body) {
+    return new Uint8Array([...u16(type), ...u16(16), ...u32(body.length + 16), ...u32(1), ...u32(NULL_REF), ...body]);
+  }
+  function pad4(arr, fill) {
+    const r = (4 - (arr.length % 4)) % 4;
+    return r ? cat(arr, new Uint8Array(r).fill(fill || 0)) : arr;
+  }
+  function utf8(s) { return te.encode(s); }
+  function b64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(s);
+  }
+  function unb64(str) {
+    const s = atob(str);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  /* ---------- Binary AndroidManifest.xml (AXML) ---------- */
+  const ANDROID_NS = 'http://schemas.android.com/apk/res/android';
+  const ATTRS = [
+    ['theme', 0x01010000], ['label', 0x01010001], ['icon', 0x01010002],
+    ['name', 0x01010003], ['permission', 0x01010006], ['exported', 0x01010010],
+    ['debuggable', 0x0101000f], ['configChanges', 0x0101001f],
+    ['screenOrientation', 0x010100af], ['minSdkVersion', 0x0101020c],
+    ['versionCode', 0x0101021b], ['versionName', 0x0101021c],
+    ['windowSoftInputMode', 0x0101022b], ['targetSdkVersion', 0x01010270],
+    ['allowBackup', 0x01010280], ['hardwareAccelerated', 0x010100e0],
+    ['supportsRtl', 0x010103af], ['usesCleartextTraffic', 0x010104ec],
+    ['compileSdkVersion', 0x01010572], ['compileSdkVersionCodename', 0x01010573]
+  ];
+  const ATTR_IDX = new Map(ATTRS.map((a, i) => [a[0], i]));
+  const NULL_REF = 0xffffffff;
+  const TYPE_REFERENCE = 0x01, TYPE_STRING = 0x03, TYPE_INT_DEC = 0x10,
+        TYPE_INT_HEX = 0x11, TYPE_INT_BOOLEAN = 0x12;
+
+  function buildStringPool(strings) {
+    const count = strings.length;
+    const offsets = new Uint32Array(count);
+    const datas = [];
+    let pos = 0;
+    const encLen = n => n < 0x80 ? [n] : [0x80 | (n >> 8), n & 255];
+    for (let i = 0; i < count; i++) {
+      offsets[i] = pos;
+      const s = strings[i];
+      const b = utf8(s);
+      // ResStringPool UTF-8: UTF-16 code-unit length, then UTF-8 byte length, then NUL
+      let part = new Uint8Array([...encLen(s.length), ...encLen(b.length), ...b, 0]);
+      if (part.length % 2) part = cat(part, new Uint8Array(1));
+      datas.push(part);
+      pos += part.length;
+    }
+    const stringsStart = 28 + count * 4; // multiple of 4
+    const header = new Uint8Array([
+      ...u16(0x0001), ...u16(28), ...u32(0),
+      ...u32(count), ...u32(0), ...u32(0x100), ...u32(stringsStart), ...u32(0)
+    ]);
+    const offBytes = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) offBytes.set(u32(offsets[i]), i * 4);
+    const data = pad4(cat(...datas));
+    const pool = cat(header, offBytes, data);
+    pool.set(u32(pool.length), 4);
+    return pool;
+  }
+
+  function buildManifest(cfg) {
+    const strings = ATTRS.map(a => a[0]);
+    const pool = new Map(strings.map((s, i) => [s, i]));
+    const sid = s => {
+      if (!pool.has(s)) { pool.set(s, strings.length); strings.push(s); }
+      return pool.get(s);
+    };
+    const uriIdx = sid(ANDROID_NS);
+    const prefixIdx = sid('android');
+    const chunks = [];
+
+    function startNs() {
+      chunks.push(xmlChunk(0x0100, new Uint8Array([
+        ...u32(prefixIdx), ...u32(uriIdx)
+      ])));
+    }
+    function endNs() {
+      chunks.push(xmlChunk(0x0101, new Uint8Array([
+        ...u32(prefixIdx), ...u32(uriIdx)
+      ])));
+    }
+    function startEl(tag, attrs) {
+      const a = attrs.map(x => {
+        const nameIdx = ATTR_IDX.has(x.name) ? ATTR_IDX.get(x.name) : sid(x.name);
+        let raw = NULL_REF, type = TYPE_STRING, data = 0;
+        if (x.kind === 'str') { data = sid(x.value); raw = data; }
+        else if (x.kind === 'ref') { type = TYPE_REFERENCE; data = x.value; }
+        else if (x.kind === 'bool') { type = TYPE_INT_BOOLEAN; data = x.value ? 0xffffffff : 0; }
+        else if (x.kind === 'hex') { type = TYPE_INT_HEX; data = x.value; }
+        else { type = TYPE_INT_DEC; data = x.value; }
+        const ns = x.android === false ? NULL_REF : uriIdx;
+        return new Uint8Array([...u32(ns), ...u32(nameIdx), ...u32(raw), ...u16(8), 0, type, ...u32(data)]);
+      });
+      const body = new Uint8Array([
+        ...u32(NULL_REF), ...u32(sid(tag)),
+        ...u16(20), ...u16(20), ...u16(a.length), ...u16(0), ...u16(0), ...u16(0),
+        ...cat(...a)
+      ]);
+      chunks.push(xmlChunk(0x0102, body));
+    }
+    function endEl(tag) {
+      chunks.push(xmlChunk(0x0103, new Uint8Array([
+        ...u32(NULL_REF), ...u32(sid(tag))
+      ])));
+    }
+
+    const pkg = cfg.packageName || 'com.example.webapk';
+    const appName = cfg.appName || 'WebAPK';
+    const verCode = Math.max(1, parseInt(cfg.versionCode, 10) || 1);
+    const verName = String(cfg.versionName || '1.0');
+    const minSdk = parseInt(cfg.minSdk, 10) || 21;
+    const targetSdk = parseInt(cfg.targetSdk, 10) || 28;
+    const perms = Array.isArray(cfg.permissions) ? cfg.permissions : ['android.permission.INTERNET'];
+    const theme = cfg.darkTheme ? 0x7f020001 : 0x7f020000;
+    const orientation = cfg.manifestOrientation != null ? cfg.manifestOrientation : -1;
+
+    startNs();
+    startEl('manifest', [
+      { name: 'package', value: pkg, kind: 'str', android: false },
+      { name: 'versionCode', value: verCode, kind: 'int' },
+      { name: 'versionName', value: verName, kind: 'str' },
+      { name: 'compileSdkVersion', value: 34, kind: 'int' },
+      { name: 'compileSdkVersionCodename', value: '14', kind: 'str' }
+    ]);
+    startEl('uses-sdk', [
+      { name: 'minSdkVersion', value: minSdk, kind: 'int', android: false },
+      { name: 'targetSdkVersion', value: targetSdk, kind: 'int', android: false }
+    ]);
+    endEl('uses-sdk');
+    for (const p of perms) {
+      startEl('uses-permission', [{ name: 'name', value: p, kind: 'str' }]);
+      endEl('uses-permission');
+    }
+    startEl('application', [
+      { name: 'allowBackup', value: cfg.allowBackup !== false, kind: 'bool' },
+      { name: 'icon', value: 0x7f010000, kind: 'ref' },
+      { name: 'label', value: appName, kind: 'str' },
+      { name: 'theme', value: theme, kind: 'ref' },
+      { name: 'usesCleartextTraffic', value: true, kind: 'bool' },
+      { name: 'supportsRtl', value: true, kind: 'bool' },
+      { name: 'debuggable', value: !!cfg.debuggable, kind: 'bool' }
+    ]);
+    startEl('activity', [
+      { name: 'name', value: 'com.webapk.shell.MainActivity', kind: 'str' },
+      { name: 'exported', value: true, kind: 'bool' },
+      { name: 'configChanges', value: 0x7a0, kind: 'hex' },
+      { name: 'windowSoftInputMode', value: 0x10, kind: 'hex' },
+      { name: 'screenOrientation', value: orientation, kind: 'int' }
+    ]);
+    startEl('intent-filter', []);
+    startEl('action', [{ name: 'name', value: 'android.intent.action.MAIN', kind: 'str' }]);
+    endEl('action');
+    startEl('category', [{ name: 'name', value: 'android.intent.category.LAUNCHER', kind: 'str' }]);
+    endEl('category');
+    endEl('intent-filter');
+    endEl('activity');
+    endEl('application');
+    endEl('manifest');
+    endNs();
+
+    const sp = buildStringPool(strings);
+    const rm = new Uint8Array([...u16(0x0180), ...u16(8), ...u32(8 + ATTRS.length * 4)]);
+    const rmIds = new Uint8Array(ATTRS.length * 4);
+    ATTRS.forEach((a, i) => rmIds.set(u32(a[1]), i * 4));
+    const body = cat(sp, rm, rmIds, ...chunks);
+    const out = new Uint8Array([...u16(0x0003), ...u16(8), ...u32(8 + body.length), ...body]);
+    return out;
+  }
+
+  /* ---------- ZIP packer (STORE + 4-byte alignment) ---------- */
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function buildZip(entries) {
+    const locals = [], centrals = [];
+    let offset = 0;
+    for (const e of entries) {
+      const nameB = utf8(e.name), data = e.data;
+      const crc = crc32(data);
+      const align = e.align4 || /\.(arsc|png|webp|jpg)$/i.test(e.name);
+      let extraLen = 0;
+      if (align) extraLen = (4 - ((30 + nameB.length) % 4)) % 4;
+      const extra = new Uint8Array(extraLen);
+      const lh = new Uint8Array([
+        ...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0),
+        ...u16(0), ...u16(0x5821), ...u32(crc), ...u32(data.length), ...u32(data.length),
+        ...u16(nameB.length), ...u16(extraLen)
+      ]);
+      locals.push(cat(lh, nameB, extra, data));
+      const ch = new Uint8Array([
+        ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0),
+        ...u16(0), ...u16(0x5821), ...u32(crc), ...u32(data.length), ...u32(data.length),
+        ...u16(nameB.length), ...u16(extraLen), ...u16(0), ...u16(0), ...u16(0),
+        ...u32(0), ...u32(offset)
+      ]);
+      centrals.push(cat(ch, nameB, extra));
+      offset += lh.length + nameB.length + extraLen + data.length;
+    }
+    const cd = cat(...centrals);
+    const eocd = new Uint8Array([
+      ...u32(0x06054b50), ...u16(0), ...u16(0),
+      ...u16(entries.length), ...u16(entries.length),
+      ...u32(cd.length), ...u32(offset), ...u16(0)
+    ]);
+    return cat(...locals, cd, eocd);
+  }
+
+  /* ---------- ASN.1 DER primitives ---------- */
+  function derLen(n) {
+    if (n < 0x80) return new Uint8Array([n]);
+    const b = [];
+    let v = n;
+    while (v > 0) { b.unshift(v & 255); v >>= 8; }
+    return new Uint8Array([0x80 | b.length, ...b]);
+  }
+  function der(tag, content) { return cat(new Uint8Array([tag]), derLen(content.length), content); }
+  function dSeq(...items) { return der(0x30, cat(...items)); }
+  function dSet(...items) { return der(0x31, cat(...items)); }
+  function dInt(bytes) {
+    let i = 0;
+    while (i < bytes.length - 1 && bytes[i] === 0) i++;
+    let b = bytes.slice(i);
+    if (b[0] & 0x80) b = cat(new Uint8Array([0]), b);
+    return der(0x02, b);
+  }
+  function dIntNum(n) {
+    let b = [];
+    let v = n;
+    while (v > 0) { b.unshift(v & 255); v = Math.floor(v / 256); }
+    return dInt(new Uint8Array(b.length ? b : [0]));
+  }
+  function dOid(dotted) {
+    const p = dotted.split('.').map(Number);
+    const out = [40 * p[0] + p[1]];
+    for (let k = 2; k < p.length; k++) {
+      let v = p[k], buf = [v & 0x7f];
+      v >>= 7;
+      while (v > 0) { buf.unshift(0x80 | (v & 0x7f)); v >>= 7; }
+      out.push(...buf);
+    }
+    return der(0x06, new Uint8Array(out));
+  }
+  const dNull = () => new Uint8Array([0x05, 0x00]);
+  const dOctet = b => der(0x04, b);
+  const dBitStr = b => der(0x03, cat(new Uint8Array([0]), b));
+  const dUtf8 = s => der(0x0c, utf8(s));
+  function dCtx(n, content, constructed) {
+    return der(0x80 | (n << 5) | (constructed ? 0x20 : 0), content);
+  }
+
+  function parseSpki(spki) {
+    let p = 0;
+    function read(lenPos) {
+      const tag = spki[p++];
+      let len = spki[p++];
+      if (len & 0x80) {
+        const n = len & 0x7f;
+        len = 0;
+        for (let i = 0; i < n; i++) len = len * 256 + spki[p++];
+      }
+      const start = p;
+      p += len;
+      return { tag, start, len, content: spki.subarray(start, p) };
+    }
+    const top = read();
+    p = top.start;
+    read(); // algorithm
+    const bits = read();
+    p = bits.start + 1; // skip unused-bits octet
+    const rsa = read();
+    p = rsa.start;
+    const mod = read();
+    const exp = read();
+    return { modulus: mod.content, exponent: exp.content };
+  }
+
+  async function createKeyAndCert(certInfo) {
+    const alg = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+    const keyPair = await crypto.subtle.generateKey(alg, true, ['sign', 'verify']);
+    const spki = new Uint8Array(await crypto.subtle.exportKey('spki', keyPair.publicKey));
+    const { modulus, exponent } = parseSpki(spki);
+    const serial = new Uint8Array(16);
+    crypto.getRandomValues(serial);
+    serial[0] &= 0x7f;
+    if (serial[0] === 0) serial[0] = 1;
+    const cn = certInfo && certInfo.commonName ? certInfo.commonName : 'WebAPK Builder';
+    const name = dSeq(dSet(dSeq(dOid('2.5.4.3'), dUtf8(cn))));
+    const sigAlg = dSeq(dOid('1.2.840.113549.1.1.1'), dNull());
+    function utcTime(date) {
+      const y = date.getUTCFullYear() % 100;
+      const s = String(y).padStart(2, '0') + String(date.getUTCMonth() + 1).padStart(2, '0') +
+        String(date.getUTCDate()).padStart(2, '0') + String(date.getUTCHours()).padStart(2, '0') +
+        String(date.getUTCMinutes()).padStart(2, '0') + String(date.getUTCSeconds()).padStart(2, '0') + 'Z';
+      return der(0x17, utf8(s));
+    }
+    const now = new Date();
+    const until = new Date(now.getTime() + 10 * 365 * 24 * 3600 * 1000);
+    const tbs = dSeq(
+      dCtx(0, dIntNum(2), true),
+      dInt(serial),
+      sigAlg,
+      name,
+      dSeq(utcTime(now), utcTime(until)),
+      name,
+      spki
+    );
+    const certSig = new Uint8Array(await crypto.subtle.sign(alg, keyPair.privateKey, tbs));
+    const cert = dSeq(tbs, sigAlg, dBitStr(certSig));
+    return { keyPair, alg, spki, serial, name, cert };
+  }
+
+  async function pkcs7(cert, sfBytes) {
+    const sfSig = new Uint8Array(await crypto.subtle.sign(cert.alg, cert.keyPair.privateKey, sfBytes));
+    const sha256Alg = dSeq(dOid('2.16.840.1.101.3.4.2.1'), dNull());
+    const rsaAlg = dSeq(dOid('1.2.840.113549.1.1.1'), dNull());
+    const signer = dSeq(
+      dIntNum(1),
+      dSeq(cert.name, dInt(cert.serial)),
+      sha256Alg,
+      rsaAlg,
+      dOctet(sfSig)
+    );
+    const signedData = dSeq(
+      dIntNum(1),
+      dSet(sha256Alg),
+      dSeq(dOid('1.2.840.113549.1.7.1')),
+      dCtx(0, cert.cert, true),
+      dSet(signer)
+    );
+    return dSeq(dOid('1.2.840.113549.1.7.2'), dCtx(0, signedData, true));
+  }
+
+  function foldLine(line) {
+    const bytes = utf8(line);
+    if (bytes.length <= 72) return [line];
+    const lines = [];
+    let cur = '';
+    let width = 0;
+    // fold on UTF-8 char boundaries
+    for (const ch of line) {
+      const cb = utf8(ch).length;
+      const limit = lines.length === 0 ? 72 : 71;
+      if (width + cb > limit) { lines.push(cur); cur = ' ' + ch; width = 1 + cb; }
+      else { cur += ch; width += cb; }
+    }
+    if (cur.length) lines.push(cur);
+    return lines;
+  }
+
+  async function digestB64(bytes) {
+    const d = await crypto.subtle.digest('SHA-256', bytes);
+    return b64(new Uint8Array(d));
+  }
+
+  async function signEntries(entries, certInfo) {
+    const signedEntries = entries.filter(e => !e.name.startsWith('META-INF/'));
+    const manifestLines = ['Manifest-Version: 1.0', 'Created-By: WebAPK-Builder', ''];
+    const sections = [];
+    for (const e of signedEntries) {
+      const digest = await digestB64(e.data);
+      const lines = ['Name: ' + e.name, 'SHA-256-Digest: ' + digest, ''];
+      sections.push({ name: e.name, bytes: utf8(lines.join('\r\n')) });
+      for (const l of lines) manifestLines.push(...foldLine(l));
+    }
+    const mf = utf8(manifestLines.join('\r\n'));
+    const sfLines = [
+      'Signature-Version: 1.0',
+      'Created-By: WebAPK-Builder',
+      'SHA-256-Digest-Manifest: ' + await digestB64(mf),
+      ''
+    ];
+    for (const sec of sections) {
+      sfLines.push('Name: ' + sec.name, 'SHA-256-Digest: ' + await digestB64(sec.bytes), '');
+    }
+    const sf = utf8(sfLines.join('\r\n'));
+    const cert = await createKeyAndCert(certInfo);
+    const pkcs7Bytes = await pkcs7(cert, sf);
+    return [
+      { name: 'META-INF/MANIFEST.MF', data: mf },
+      { name: 'META-INF/CERT.SF', data: sf },
+      { name: 'META-INF/CERT.RSA', data: pkcs7Bytes }
+    ];
+  }
+
+  /* ---------- High-level APK builder ---------- */
+  async function buildApk(opts) {
+    const entries = [];
+    const add = (name, data, align4) => entries.push({ name, data, align4: !!align4 });
+    add('AndroidManifest.xml', buildManifest(opts), true);
+    for (const [name, data] of (opts.files || [])) add(name, data, false);
+    add('resources.arsc', opts.resourcesArsc, true);
+    add('classes.dex', opts.classesDex, true);
+    add('res/drawable/ic_launcher.png', opts.iconPng, true);
+    const sig = await signEntries(entries, opts.certInfo);
+    return buildZip([...entries, ...sig]);
+  }
+
+  return {
+    buildManifest, buildZip, buildApk, signEntries,
+    crc32, utf8, b64, unb64, cat, u16, u32
+  };
+});
+
+</script>
+<script data-page-node-id="pob1rtyj6QkuSShgiME4rr" data-pnid-children="fQQbU0Fzh1Io1xkA2BoAdL">(function(){
+'use strict';
+const C = window.WebApkCore;
+const $ = id => document.getElementById(id);
+const utf8 = C.utf8, b64 = C.b64, unb64 = C.unb64;
+
+/* ---------- Embedded template binaries ---------- */
+const TEMPLATE_DEX = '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GQAAAEAhAAAXAAAAGQAAAAQhAAASAAAAGgAAAAAAAAASAAAAIQAAAAAAAAASAAAAJQAAAAAAAAAXAAAAKQAAAEghAAAXAAAAOgAAABwhAAASAAAAPwAAAAAAAAAVAAAAPwAAAFAhAAAYAAAAPwAAAFghAAAXAAAAQAAAABwhAAAXAAAARQAAABwhAABhAAAARwAAAAAAAABiAAAARwAAADghAABjAAAARwAAABQhAABkAAAARwAAAGAhAABlAAAARwAAAGghAABmAAAARwAAAHQhAABnAAAARwAAAIAhAABrAAAARwAAAIghAABnAAAARwAAAJQhAABnAAAARwAAAJwhAABnAAAARwAAAKQhAABnAAAARwAAAKwhAABnAAAARwAAALQhAABqAAAARwAAALwhAABnAAAARwAAAMQhAABnAAAARwAAAAwhAABnAAAARwAAAMwhAABnAAAARwAAANQhAABoAAAARwAAANwhAABsAAAARwAAAOQhAABqAAAARwAAAPAhAABnAAAARwAAAPghAABqAAAARwAAAAAiAABnAAAARwAAAAgiAABnAAAARwAAAEghAABqAAAARwAAABAiAABnAAAARwAAABgiAABnAAAARwAAAAQhAABnAAAARwAAABwhAABqAAAARwAAACAiAABtAAAARwAAACgiAABuAAAARwAAADgiAABpAAAARwAAAEAiAABnAAAARwAAAEwiAABoAAAARwAAAFQiAABvAAAASAAAAAAAAABwAAAASAAAAFwiAAByAAAASAAAAGQiAAByAAAASAAAAPAhAAByAAAASAAAAGwiAABzAAAASAAAAHQiAABwAAAASAAAAIAiAABxAAAASAAAAIgiAABwAAAASAAAABwhAAB0AAAASAAAAJAiAAAXAAAASgAAAJgiAAASAAAASwAAAAAAAAAHAAEAuAAAABAAAQBfAAAAFAAAAJYAAAAnAAEAjAAAACsAMQAZAQAALAAtABoBAAAsAB0AIAEAAC0AMQAZAQAALgAxABkBAAAvADAAGgEAADAAMQAZAQAAMAAVACEBAAAxAD8ACAAAADEASACAAAAAMQA/AIoAAAAxAEYAkAAAADEAEgCzAAAAMQApANcAAAAxACUADgEAADEAIgAkAQAAMgABALcAAAAzAAEACQAAADMAAQAKAAAAQgBBAGAAAAADABwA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AAJMTAADTExMABZMYW5kcm9pZC9hcHAvQWN0aXZpdHk7ACtMYW5kcm9pZC9jb250ZW50L0FjdGl2aXR5Tm90Rm91bmRFeGNlcHRpb247ABlMYW5kcm9pZC9jb250ZW50L0NvbnRleHQ7ABhMYW5kcm9pZC9jb250ZW50L0ludGVudDsAJExhbmRyb2lkL2NvbnRlbnQvcG0vQXBwbGljYXRpb25JbmZvOwAiTGFuZHJvaWQvY29udGVudC9yZXMvQXNzZXRNYW5hZ2VyOwAkTGFuZHJvaWQvY29udGVudC9yZXMvQ29sb3JTdGF0ZUxpc3Q7AB9MYW5kcm9pZC9jb250ZW50L3Jlcy9SZXNvdXJjZXM7ABhMYW5kcm9pZC9ncmFwaGljcy9Db2xvcjsAKUxhbmRyb2lkL2dyYXBoaWNzL2RyYXdhYmxlL0NvbG9yRHJhd2FibGU7ACRMYW5kcm9pZC9ncmFwaGljcy9kcmF3YWJsZS9EcmF3YWJsZTsAEUxhbmRyb2lkL25ldC9Vcmk7ABtMYW5kcm9pZC9uZXQvaHR0cC9Tc2xFcnJvcjsAGkxhbmRyb2lkL29zL0J1aWxkJFZFUlNJT047ABNMYW5kcm9pZC9vcy9CdW5kbGU7ABRMYW5kcm9pZC9vcy9IYW5kbGVyOwAbTGFuZHJvaWQvdXRpbC9BdHRyaWJ1dGVTZXQ7AB1MYW5kcm9pZC91dGlsL0Rpc3BsYXlNZXRyaWNzOwATTGFuZHJvaWQvdmlldy9WaWV3OwAlTGFuZHJvaWQvdmlldy9WaWV3R3JvdXAkTGF5b3V0UGFyYW1zOwAYTGFuZHJvaWQvdmlldy9WaWV3R3JvdXA7ABlMYW5kcm9pZC92aWV3L1ZpZXdQYXJlbnQ7ACNMYW5kcm9pZC92aWV3L1ZpZXdQcm9wZXJ0eUFuaW1hdG9yOwAVTGFuZHJvaWQvdmlldy9XaW5kb3c7AB9MYW5kcm9pZC93ZWJraXQvQ29uc29sZU1lc3NhZ2U7ACFMYW5kcm9pZC93ZWJraXQvRG93bmxvYWRMaXN0ZW5lcjsAIkxhbmRyb2lkL3dlYmtpdC9QZXJtaXNzaW9uUmVxdWVzdDsAIExhbmRyb2lkL3dlYmtpdC9Tc2xFcnJvckhhbmRsZXI7ACBMYW5kcm9pZC93ZWJraXQvV2ViQ2hyb21lQ2xpZW50OwAjTGFuZHJvaWQvd2Via2l0L1dlYlJlc291cmNlUmVxdWVzdDsAHExhbmRyb2lkL3dlYmtpdC9XZWJTZXR0aW5nczsAGExhbmRyb2lkL3dlYmtpdC9XZWJWaWV3OwAeTGFuZHJvaWQvd2Via2l0L1dlYlZpZXdDbGllbnQ7AClMYW5kcm9pZC93aWRnZXQvRnJhbWVMYXlvdXQkTGF5b3V0UGFyYW1zOwAcTGFuZHJvaWQvd2lkZ2V0L0ZyYW1lTGF5b3V0OwAaTGFuZHJvaWQvd2lkZ2V0L0ltYWdlVmlldzsAKkxhbmRyb2lkL3dpZGdldC9MaW5lYXJMYXlvdXQkTGF5b3V0UGFyYW1zOwAdTGFuZHJvaWQvd2lkZ2V0L0xpbmVhckxheW91dDsAHExhbmRyb2lkL3dpZGdldC9Qcm9ncmVzc0JhcjsAGUxhbmRyb2lkL3dpZGdldC9UZXh0VmlldzsAIUxjb20vd2ViYXBrL3NoZWxsL01haW5BY3Rpdml0eSQxOwAjTGNvbS93ZWJhcGsvc2hlbGwvTWFpbkFjdGl2aXR5JDIkMTsAIUxjb20vd2ViYXBrL3NoZWxsL01haW5BY3Rpdml0eSQyOwAhTGNvbS93ZWJhcGsvc2hlbGwvTWFpbkFjdGl2aXR5JDM7ACNMY29tL3dlYmFway9zaGVsbC9NYWluQWN0aXZpdHkkNCQxOwAhTGNvbS93ZWJhcGsvc2hlbGwvTWFpbkFjdGl2aXR5JDQ7AB9MY29tL3dlYmFway9zaGVsbC9NYWluQWN0aXZpdHk7AB1MY29tL3dlYmFway9zaGVsbC9SJGRyYXdhYmxlOwAaTGNvbS93ZWJhcGsvc2hlbGwvUiRzdHlsZTsAFExjb20vd2ViYXBrL3NoZWxsL1I7ACJMZGFsdmlrL2Fubm90YXRpb24vRW5jbG9zaW5nQ2xhc3M7ACNMZGFsdmlrL2Fubm90YXRpb24vRW5jbG9zaW5nTWV0aG9kOwAeTGRhbHZpay9hbm5vdGF0aW9uL0lubmVyQ2xhc3M7ACFMZGFsdmlrL2Fubm90YXRpb24vTWVtYmVyQ2xhc3NlczsAHUxkYWx2aWsvYW5ub3RhdGlvbi9TaWduYXR1cmU7ABVMamF2YS9pby9JbnB1dFN0cmVhbTsAGExqYXZhL2xhbmcvQ2hhclNlcXVlbmNlOwAVTGphdmEvbGFuZy9FeGNlcHRpb247ABJMamF2YS9sYW5nL09iamVjdDsAFExqYXZhL2xhbmcvUnVubmFibGU7ABJMamF2YS9sYW5nL1N0cmluZzsAGUxqYXZhL2xhbmcvU3RyaW5nQnVpbGRlcjsAGkxqYXZhL25pby9jaGFyc2V0L0NoYXJzZXQ7ACNMamF2YS9uaW8vY2hhcnNldC9TdGFuZGFyZENoYXJzZXRzOwAVTGphdmEvdXRpbC9BcnJheUxpc3Q7ABBMamF2YS91dGlsL0xpc3Q7ABRMb3JnL2pzb24vSlNPTkFycmF5OwAVTG9yZy9qc29uL0pTT05PYmplY3Q7ABFNYWluQWN0aXZpdHkuamF2YQAGUi5qYXZhAAdTREtfSU5UAAVVVEZfOAABVgACVkYAAlZJAANWSUkABFZJSUkABVZJSUlJAAJWTAADVkxJAAVWTElJTAADVkxMAARWTExJAARWTExMAAZWTExMTEoAAlZaAAFaAAJaTAADWkxKAANaTEwABFpMTFoAA1pMWgACW0IAE1tMamF2YS9sYW5nL09iamVjdDsAE1tMamF2YS9sYW5nL1N0cmluZzsACmFjY2VzcyQwMDAACmFjY2VzcyQxMDAACmFjY2VzcyQyMDAACmFjY2VzcyQzMDAAC2FjY2Vzc0ZsYWdzAANhZGQACGFkZEZsYWdzAAdhZGRWaWV3AA1hbGxvd0V4dGVybmFsABJhbGxvd0V4dGVybmFsTGlua3MABWFscGhhABphbmRyb2lkLmludGVudC5hY3Rpb24uVklFVwAHYW5pbWF0ZQAPYXBwLWNvbmZpZy5qc29uAAZhcHBlbmQACWF2YWlsYWJsZQABYgAKYmFja0J1dHRvbgAIYmFja01vZGUAD2JhY2tncm91bmRDb2xvcgAMYm90dG9tTWFyZ2luAAtidWlsZFNwbGFzaAAJY2FuR29CYWNrAAZjYW5jZWwAA2NmZwATY2hlY2tTZWxmUGVybWlzc2lvbgAKY2xlYXJDYWNoZQAFY2xvc2UAFGNvbmZpZ3VyZVdlYlNldHRpbmdzAAlkYXJrVGhlbWUAB2RlbnNpdHkABGRlbnkAB2Rlc3Ryb3kACGRpc2FibGVkAA1kaXNtaXNzU3BsYXNoAApkb21TdG9yYWdlAAJkcAAIZHJhd2FibGUABWVudHJ5AAZlcXVhbHMABGV4aXQAB2ZpbGU6Ly8AFmZpbGU6Ly8vYW5kcm9pZF9hc3NldC8ACmZpbGVBY2Nlc3MACmZ1bGxzY3JlZW4AEmdldEFwcGxpY2F0aW9uSW5mbwAJZ2V0QXNzZXRzAAxnZXREZWNvclZpZXcAEWdldERpc3BsYXlNZXRyaWNzAAlnZXRQYXJlbnQADGdldFJlc291cmNlcwALZ2V0U2V0dGluZ3MABmdldFVybAASZ2V0VXNlckFnZW50U3RyaW5nAAlnZXRXaW5kb3cABmdvQmFjawAFZ3JhbnQAE2dyYW50V2ViUGVybWlzc2lvbnMACWhhbmRsZVVyaQAHaGFuZGxlcgAHaHR0cDovLwAIaHR0cHM6Ly8AAWkAC2ljX2xhdW5jaGVyAARpY29uAA9pZ25vcmVTc2xFcnJvcnMACmluZGV4Lmh0bWwACmphdmFzY3JpcHQADGtlZXBTY3JlZW5PbgAGbGVuZ3RoAA5saWdodFN0YXR1c0JhcgAKbG9hZENvbmZpZwAHbG9hZFVybAAHbWFpbHRvOgAEbmFtZQANb25CYWNrUHJlc3NlZAAQb25Db25zb2xlTWVzc2FnZQAIb25DcmVhdGUACW9uRGVzdHJveQAPb25Eb3dubG9hZFN0YXJ0AA5vblBhZ2VGaW5pc2hlZAATb25QZXJtaXNzaW9uUmVxdWVzdAARb25Qcm9ncmVzc0NoYW5nZWQAEm9uUmVjZWl2ZWRTc2xFcnJvcgAEb3BlbgAKb3B0Qm9vbGVhbgAGb3B0SW50AAxvcHRKU09OQXJyYXkACW9wdFN0cmluZwALb3JpZW50YXRpb24ADG92ZXJ2aWV3TW9kZQAFcGFyc2UACnBhcnNlQ29sb3IAC3Bvc3REZWxheWVkAAdwcm9jZWVkAAhwcm9ncmVzcwANcHJvZ3Jlc3NDb2xvcgAEcmVhZAAOcmVtb3ZlQWxsVmlld3MACnJlbW92ZVZpZXcAEnJlcXVlc3RQZXJtaXNzaW9ucwAZcmVxdWVzdFJ1bnRpbWVQZXJtaXNzaW9ucwADcnVuAA1ydW5PblVpVGhyZWFkABJydW50aW1lUGVybWlzc2lvbnMAAXMACXNhZmVDb2xvcgASc2V0QWxsb3dGaWxlQWNjZXNzAB5zZXRBbGxvd0ZpbGVBY2Nlc3NGcm9tRmlsZVVSTHMAI3NldEFsbG93VW5pdmVyc2FsQWNjZXNzRnJvbUZpbGVVUkxzABJzZXRCYWNrZ3JvdW5kQ29sb3IAFXNldEJhY2tncm91bmREcmF3YWJsZQAWc2V0QnVpbHRJblpvb21Db250cm9scwAMc2V0Q2FjaGVNb2RlAA5zZXRDb250ZW50VmlldwASc2V0RGF0YWJhc2VFbmFibGVkABZzZXREaXNwbGF5Wm9vbUNvbnRyb2xzABRzZXREb21TdG9yYWdlRW5hYmxlZAATc2V0RG93bmxvYWRMaXN0ZW5lcgALc2V0RHVyYXRpb24ACHNldEZsYWdzAApzZXRHcmF2aXR5ABBzZXRJbWFnZVJlc291cmNlABBzZXRJbmRldGVybWluYXRlABRzZXRKYXZhU2NyaXB0RW5hYmxlZAAPc2V0TGF5b3V0UGFyYW1zABdzZXRMb2FkV2l0aE92ZXJ2aWV3TW9kZQAGc2V0TWF4ABNzZXRNaXhlZENvbnRlbnRNb2RlAA5zZXRPcmllbnRhdGlvbgAKc2V0UGFkZGluZwALc2V0UHJvZ3Jlc3MAE3NldFByb2dyZXNzVGludExpc3QAF3NldFJlcXVlc3RlZE9yaWVudGF0aW9uABFzZXRTdGF0dXNCYXJDb2xvcgAOc2V0U3VwcG9ydFpvb20AFXNldFN5c3RlbVVpVmlzaWJpbGl0eQAHc2V0VGV4dAAMc2V0VGV4dENvbG9yAAtzZXRUZXh0U2l6ZQALc2V0VGV4dFpvb20AEnNldFVzZVdpZGVWaWV3UG9ydAASc2V0VXNlckFnZW50U3RyaW5nAA1zZXRWaXNpYmlsaXR5ABJzZXRXZWJDaHJvbWVDbGllbnQAEHNldFdlYlZpZXdDbGllbnQAGHNob3VsZE92ZXJyaWRlVXJsTG9hZGluZwAMc2hvd1Byb2dyZXNzAARzaXplAARzbXM6AAZzcGxhc2gAC3NwbGFzaENvbG9yAApzcGxhc2hUZXh0AA9zcGxhc2hUZXh0Q29sb3IABXN0YXJ0AA1zdGFydEFjdGl2aXR5AApzdGFydHNXaXRoAA5zdGF0dXNCYXJDb2xvcgAFc3R5bGUABHRlbDoACHRleHRab29tAAZ0aGlzJDAABnRoaXMkMQAHdG9BcnJheQAIdG9TdHJpbmcAE3VuaXZlcnNhbEZpbGVBY2Nlc3MAA3VybAAJdXNlckFnZW50AAt2YWwkcmVxdWVzdAAKdmFsJHRhcmdldAAFdmFsdWUAB3ZhbHVlT2YAA3dlYgAMd2lkZVZpZXdwb3J0AA13aXRoRW5kQWN0aW9uAAR6b29tAJwBfn5EOHsiYmFja2VuZCI6ImRleCIsImNvbXBpbGF0aW9uLW1vZGUiOiJkZWJ1ZyIsImhhcy1jaGVja3N1bXMiOmZhbHNlLCJtaW4tYXBpIjoyMSwic2hhLTEiOiJmYWNlZGY0MWJiZDI4YjU2M2QxZTllMDljNWY3MmQ3YzVjYTU5OGQ1IiwidmVyc2lvbiI6IjguMi4yLWRldiJ9AAI2AaICGn4CNwJ8BADCAR4COQGiAhwBFwYCNgGiAhpjAjYBogIaagI2AaICGnQCNQGiAhg0AjcCfAQZwgEXnQI3AnwEGcIBNxYBAjgBogIcAhgzGDIAAQEEBJAgWoCABKgiWwHEIgEB4CIBAdghAQGIIgACAQEFkCABkCBfgIAEmCNgAbgjAAEBAweQIGGAgATwI2IB3CMBAYwkAQHQJAABAQEIkCBlgIAEqCVmAcQlAAEBAQmQIGeAgATgJWgB/CUAAgEBCpAgAZAgaYCABMQmagHkJgEHEAMMGg0CAQIBAgESAQIBAgECa4GABOQuAYggqCoBiCDEKgGIIKgvAYggkCoBAuAqAQKwJwICwC8BAtgyAQKQLQUCkCsBAsQtAQKUMwUC0DwCAqAuAQL0LX0B3DQBBMA1AQSYPAEAAQAUGYgBgYAEiD4CAAEAFRkBGYkBgYAEoD4AAAEAigGBgAS4PgEXogFkAAABfwJkAAACf2QBAAJ/AAIAAADRNQAA2DUAAAEAAADhNQAAAgAAAOo1AADYNQAAAgAAAPE1AADYNQAAAgAAAPg1AADYNQAAAgAAAP81AAAGNgAAAgAAAP81AAAQNgAAAQAAABs2AABINwAAAAAAAAAAAAAAAAAAXDcAAAAAAAABAAAAAAAAAF8AAABUNwAAaDcAAAAAAAAAAAAAAAAAAHQ3AAAAAAAAAQAAAAAAAABpAAAAVDcAAIA3AAAAAAAAAAAAAAAAAACMNwAAAAAAAAAAAAAAAAAAmDcAAAAAAAAAAAAAAAAAABEAAAAAAAAAAQAAAAAAAAABAAAAKQEAAHAAAAACAAAATAAAABQFAAADAAAASwAAAEQGAAAEAAAAGAAAAMgJAAAFAAAAogAAAIgKAAAGAAAACgAAAJgPAAABIAAAJwAAANgQAAADIAAAJgAAAFAfAAABEAAALwAAAAQhAAACIAAAKQEAAJ4iAAAEIAAACgAAANE1AAAAIAAACgAAACY2AAAFIAAAAwAAADM3AAADEAAACAAAAEg3AAAGIAAABwAAAKA3AAAAEAAAAQAAACA4AAA=';
+const TEMPLATE_ARSC = 'AgAMAEgDAAABAAAAAQAcAEAAAAABAAAAAAAAAAABAAAgAAAAAAAAAAAAAAAcHHJlcy9kcmF3YWJsZS9pY19sYXVuY2hlci5wbmcAAAACIAH8AgAAfwAAAGMAbwBtAC4AdwBlAGIAYQBwAGsALgBzAGgAZQBsAGwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAQAAAAAAAGgBAAAAAAAAAAAAAAEAHABIAAAAAgAAAAAAAAAAAAAAJAAAAAAAAAAAAAAAFAAAAAgAZAByAGEAdwBhAGIAbABlAAAABQBzAHQAeQBsAGUAAAAAAAEAHABUAAAAAwAAAAAAAAAAAQAAKAAAAAAAAAAAAAAADgAAABkAAAALC2ljX2xhdW5jaGVyAAgIQXBwVGhlbWUADQ1BcHBUaGVtZS5EYXJrAAAAAAICEAAUAAAAAQAAAAEAAAAAAAAAAQJUAGgAAAABAAAAAQAAAFgAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAACAAAAwAAAAACAhAAGAAAAAIAAAACAAAAAAAAAAAAAAABAlQArAAAAAIAAAACAAAAXAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAABAAAQABAAAAQQIDAQIAAABUAAEBCAAAHf////81BAEBCAAAHfaCO/8QAAEAAgAAAC4CAwECAAAAVAABAQgAAB0cFRL/NQQBAQgAAB36pWD/';
+const TEMPLATE_ICON = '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';
+const SHELL_JAVA = "package com.webapk.shell;\n\nimport android.app.Activity;\nimport android.content.ActivityNotFoundException;\nimport android.content.Intent;\nimport android.content.res.ColorStateList;\nimport android.content.pm.ActivityInfo;\nimport android.content.pm.PackageManager;\nimport android.graphics.Color;\nimport android.graphics.drawable.ColorDrawable;\nimport android.net.Uri;\nimport android.os.Build;\nimport android.os.Bundle;\nimport android.os.Handler;\nimport android.view.Gravity;\nimport android.view.View;\nimport android.view.Window;\nimport android.view.WindowManager;\nimport android.webkit.ConsoleMessage;\nimport android.webkit.DownloadListener;\nimport android.webkit.PermissionRequest;\nimport android.webkit.SslErrorHandler;\nimport android.webkit.ValueCallback;\nimport android.webkit.WebChromeClient;\nimport android.webkit.WebResourceRequest;\nimport android.webkit.WebSettings;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;\nimport android.widget.FrameLayout;\nimport android.widget.ImageView;\nimport android.widget.LinearLayout;\nimport android.widget.ProgressBar;\nimport android.widget.TextView;\nimport android.widget.Toast;\nimport org.json.JSONArray;\nimport org.json.JSONObject;\nimport java.io.IOException;\nimport java.io.InputStream;\nimport java.nio.charset.StandardCharsets;\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic class MainActivity extends Activity {\n    private static final String ASSET_BASE = \"file:///android_asset/\";\n    private WebView web;\n    private ProgressBar progress;\n    private FrameLayout splash;\n    private JSONObject cfg = new JSONObject();\n    private String backMode = \"exit\";\n    private boolean allowExternal = true;\n    private final Handler handler = new Handler();\n\n    private boolean b(String key, boolean def) {\n        try { return cfg.optBoolean(key, def); } catch (Exception e) { return def; }\n    }\n    private String s(String key, String def) {\n        try { String v = cfg.optString(key, def); return (v == null || v.length() == 0) ? def : v; } catch (Exception e) { return def; }\n    }\n    private int i(String key, int def) {\n        try { return cfg.optInt(key, def); } catch (Exception e) { return def; }\n    }\n\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        loadConfig();\n\n        boolean fullscreen = b(\"fullscreen\", false);\n        boolean dark = b(\"darkTheme\", false);\n        String bg = s(\"backgroundColor\", dark ? \"#12151C\" : \"#FFFFFF\");\n        try {\n            int color = Color.parseColor(bg);\n            getWindow().setBackgroundDrawable(new ColorDrawable(color));\n        } catch (Exception ignored) {}\n\n        if (fullscreen) {\n            getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,\n                    WindowManager.LayoutParams.FLAG_FULLSCREEN);\n        } else {\n            String barColor = s(\"statusBarColor\", \"\");\n            if (Build.VERSION.SDK_INT >= 21 && barColor.length() > 0) {\n                try { getWindow().setStatusBarColor(Color.parseColor(barColor)); } catch (Exception ignored) {}\n            }\n            if (Build.VERSION.SDK_INT >= 23 && b(\"lightStatusBar\", false)) {\n                getWindow().getDecorView().setSystemUiVisibility(\n                        View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);\n            }\n        }\n        if (b(\"keepScreenOn\", false)) {\n            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);\n        }\n\n        int orientation = i(\"orientation\", 0);\n        switch (orientation) {\n            case 1: setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); break;\n            case 2: setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); break;\n            case 3: setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT); break;\n            case 4: setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); break;\n            case 5: setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR); break;\n            default: break;\n        }\n\n        int bgColor = safeColor(bg, Color.WHITE);\n        FrameLayout root = new FrameLayout(this);\n        root.setBackgroundColor(bgColor);\n        setContentView(root);\n\n        web = new WebView(this);\n        web.setBackgroundColor(bgColor);\n        configureWebSettings();\n        root.addView(web, new FrameLayout.LayoutParams(\n                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));\n\n        if (b(\"showProgress\", true)) {\n            progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);\n            progress.setMax(100);\n            progress.setIndeterminate(false);\n            FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(\n                    FrameLayout.LayoutParams.MATCH_PARENT, dp(3));\n            progress.setLayoutParams(pp);\n            if (Build.VERSION.SDK_INT >= 21) {\n                try { progress.setProgressTintList(ColorStateList.valueOf(safeColor(s(\"progressColor\", \"#3B82F6\"), 0xFF3B82F6))); } catch (Exception ignored) {}\n            }\n            root.addView(progress);\n        }\n\n        if (b(\"splash\", false)) {\n            splash = buildSplash();\n            root.addView(splash, new FrameLayout.LayoutParams(\n                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));\n        }\n\n        web.setWebViewClient(new WebViewClient() {\n            @Override\n            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {\n                return handleUri(request.getUrl().toString());\n            }\n            @Override\n            public boolean shouldOverrideUrlLoading(WebView view, String url) {\n                return handleUri(url);\n            }\n            @Override\n            public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {\n                if (b(\"ignoreSslErrors\", false)) handler.proceed();\n                else handler.cancel();\n            }\n            @Override\n            public void onPageFinished(WebView view, String url) {\n                dismissSplash();\n            }\n        });\n\n        web.setWebChromeClient(new WebChromeClient() {\n            @Override\n            public void onProgressChanged(WebView view, int newProgress) {\n                if (progress != null) {\n                    progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);\n                    progress.setProgress(newProgress);\n                }\n            }\n            @Override\n            public void onPermissionRequest(final PermissionRequest request) {\n                if (b(\"grantWebPermissions\", true)) {\n                    runOnUiThread(new Runnable() {\n                        @Override public void run() { request.grant(request.getResources()); }\n                    });\n                } else {\n                    request.deny();\n                }\n            }\n            @Override\n            public boolean onConsoleMessage(ConsoleMessage cm) {\n                return false;\n            }\n        });\n\n        web.setDownloadListener(new DownloadListener() {\n            @Override\n            public void onDownloadStart(String url, String userAgent, String contentDisposition,\n                                        String mimetype, long contentLength) {\n                handleUri(url);\n            }\n        });\n\n        String url = s(\"url\", \"\");\n        if (url.length() == 0) {\n            String entry = s(\"entry\", \"index.html\");\n            web.loadUrl(ASSET_BASE + entry);\n        } else {\n            web.loadUrl(url);\n        }\n\n        requestRuntimePermissions();\n    }\n\n    private void loadConfig() {\n        try {\n            InputStream is = getAssets().open(\"app-config.json\");\n            int len = is.available();\n            byte[] buf = new byte[len];\n            int read = 0;\n            while (read < len) {\n                int n = is.read(buf, read, len - read);\n                if (n <= 0) break;\n                read += n;\n            }\n            is.close();\n            cfg = new JSONObject(new String(buf, 0, read, StandardCharsets.UTF_8));\n        } catch (Exception e) {\n            try { cfg = new JSONObject(); } catch (Exception ignored) {}\n        }\n        backMode = s(\"backButton\", \"exit\");\n        allowExternal = b(\"allowExternalLinks\", true);\n    }\n\n    private void configureWebSettings() {\n        WebSettings st = web.getSettings();\n        st.setJavaScriptEnabled(b(\"javascript\", true));\n        st.setDomStorageEnabled(b(\"domStorage\", true));\n        st.setDatabaseEnabled(true);\n        st.setAllowFileAccess(b(\"fileAccess\", true));\n        if (Build.VERSION.SDK_INT >= 16) {\n            st.setAllowFileAccessFromFileURLs(b(\"fileAccess\", true));\n            st.setAllowUniversalAccessFromFileURLs(b(\"universalFileAccess\", true));\n        }\n        if (Build.VERSION.SDK_INT >= 21) {\n            st.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);\n        }\n        st.setLoadWithOverviewMode(b(\"overviewMode\", false));\n        st.setUseWideViewPort(b(\"wideViewport\", false));\n        st.setBuiltInZoomControls(b(\"zoom\", false));\n        if (b(\"zoom\", false)) st.setDisplayZoomControls(false);\n        st.setSupportZoom(b(\"zoom\", false));\n        if (b(\"clearCache\", false)) {\n            web.clearCache(true);\n            st.setCacheMode(WebSettings.LOAD_NO_CACHE);\n        }\n        String ua = s(\"userAgent\", \"\");\n        if (ua.length() > 0) {\n            try { st.setUserAgentString(st.getUserAgentString() + \" \" + ua); } catch (Exception ignored) {}\n        }\n        int textZoom = i(\"textZoom\", 100);\n        if (textZoom != 100) {\n            try { st.setTextZoom(textZoom); } catch (Exception ignored) {}\n        }\n    }\n\n    private boolean handleUri(String url) {\n        if (url == null) return true;\n        if (url.startsWith(\"http://\") || url.startsWith(\"https://\")) {\n            if (!allowExternal) {\n                String start = s(\"url\", \"\");\n                String base = start.length() > 0 ? start : ASSET_BASE;\n                if (!url.startsWith(base)) return true;\n            }\n            web.loadUrl(url);\n            return true;\n        }\n        if (url.startsWith(\"file://\")) {\n            web.loadUrl(url);\n            return true;\n        }\n        if (url.startsWith(\"tel:\") || url.startsWith(\"mailto:\") || url.startsWith(\"sms:\")) {\n            try {\n                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));\n                startActivity(intent);\n            } catch (ActivityNotFoundException ignored) {}\n            return true;\n        }\n        return true;\n    }\n\n    private FrameLayout buildSplash() {\n        FrameLayout sp = new FrameLayout(this);\n        String sc = s(\"splashColor\", \"#FFFFFF\");\n        try { sp.setBackgroundColor(Color.parseColor(sc)); } catch (Exception ignored) {}\n        LinearLayout box = new LinearLayout(this);\n        box.setOrientation(LinearLayout.VERTICAL);\n        box.setGravity(Gravity.CENTER);\n        int pad = dp(28);\n        box.setPadding(pad, pad, pad, pad);\n        try {\n            ImageView logo = new ImageView(this);\n            int icon = getApplicationInfo().icon;\n            if (icon != 0) {\n                logo.setImageResource(icon);\n                int size = dp(96);\n                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);\n                lp.bottomMargin = dp(18);\n                logo.setLayoutParams(lp);\n                box.addView(logo);\n            }\n        } catch (Exception ignored) {}\n        String text = s(\"splashText\", \"\");\n        if (text.length() > 0) {\n            TextView tv = new TextView(this);\n            tv.setText(text);\n            tv.setTextSize(18);\n            tv.setGravity(Gravity.CENTER);\n            try { tv.setTextColor(Color.parseColor(s(\"splashTextColor\", \"#1E293B\"))); } catch (Exception ignored) {}\n            box.addView(tv);\n        }\n        sp.addView(box, new FrameLayout.LayoutParams(\n                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));\n        return sp;\n    }\n\n    private void dismissSplash() {\n        if (splash == null) return;\n        final View target = splash;\n        splash = null;\n        handler.postDelayed(new Runnable() {\n            @Override public void run() {\n                target.animate().alpha(0f).setDuration(220).withEndAction(new Runnable() {\n                    @Override public void run() {\n                        if (target.getParent() != null) {\n                            ((android.view.ViewGroup) target.getParent()).removeView(target);\n                        }\n                    }\n                }).start();\n            }\n        }, 220);\n    }\n\n    private void requestRuntimePermissions() {\n        if (Build.VERSION.SDK_INT < 23) return;\n        try {\n            JSONArray arr = cfg.optJSONArray(\"runtimePermissions\");\n            if (arr == null) return;\n            List<String> list = new ArrayList<String>();\n            for (int n = 0; n < arr.length(); n++) {\n                String p = arr.optString(n, \"\");\n                if (p.length() > 0 && checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) {\n                    list.add(p);\n                }\n            }\n            if (list.size() > 0) {\n                requestPermissions(list.toArray(new String[0]), 1001);\n            }\n        } catch (Exception ignored) {}\n    }\n\n    private int safeColor(String hex, int fallback) {\n        try { return Color.parseColor(hex); } catch (Exception e) { return fallback; }\n    }\n\n    private int dp(int v) {\n        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);\n    }\n\n    @Override\n    public void onBackPressed() {\n        if (\"web\".equals(backMode) && web != null && web.canGoBack()) {\n            web.goBack();\n        } else if (\"disabled\".equals(backMode)) {\n            // ignore\n        } else {\n            super.onBackPressed();\n        }\n    }\n\n    @Override\n    protected void onDestroy() {\n        if (web != null) {\n            web.removeAllViews();\n            web.destroy();\n            web = null;\n        }\n        super.onDestroy();\n    }\n}\n";
+
+const DEMO_HTML = `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WebAPK 演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:linear-gradient(160deg,#eef2ff,#f8fafc);color:#18223a;min-height:100vh;padding:26px 20px}
+.badge{display:inline-block;background:#e0e7ff;color:#4338ca;padding:4px 10px;border-radius:0;font-size:11px;font-weight:700}
+h1{font-size:25px;margin:14px 0 8px;letter-spacing:-.5px}p{color:#64748b;font-size:13px;line-height:1.7;margin:0 0 18px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:0;padding:18px;box-shadow:0 8px 24px rgba(30,50,90,.06);margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:14px}
+.row{display:flex;justify-content:space-between;font-size:12px;padding:7px 0;border-bottom:1px solid #f1f5f9}
+.row:last-child{border:0}button{width:100%;border:0;border-radius:0;padding:12px;background:linear-gradient(135deg,#4f7cff,#7c5cff);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+#out{margin-top:10px;font-size:12px;color:#16a34a;text-align:center;min-height:18px}
+</style></head><body>
+<span class="badge">✓ 已打包为 Android 应用</span>
+<h1>你好，WebAPK！</h1>
+<p>这份页面连同你的配置一起，被打包成了可直接安装的 APK 文件。所有资源均在本地生成，无需后端服务。</p>
+<div class="card"><h3>运行环境</h3>
+<div class="row"><span>平台</span><b id="plat">检测中…</b></div>
+<div class="row"><span>屏幕宽度</span><b id="w">—</b></div>
+<div class="row"><span>本地存储</span><b id="ls">—</b></div>
+</div>
+<button onclick="document.getElementById('out').textContent='点击有效 · '+new Date().toLocaleTimeString()">点我测试交互</button>
+<div id="out"></div>
+<script>
+document.getElementById('plat').textContent = /Android/i.test(navigator.userAgent) ? 'Android WebView' : '浏览器预览';
+document.getElementById('w').textContent = innerWidth + ' px';
+try{localStorage.setItem('webapk_test','1');document.getElementById('ls').textContent='可用';}catch(e){document.getElementById('ls').textContent='不可用';}
+<\/script></body></html>`;
+
+const PERMS = [
+  ['android.permission.INTERNET','网络访问','访问互联网',false,'网络'],
+  ['android.permission.ACCESS_NETWORK_STATE','网络状态','读取网络连接信息',false,'网络'],
+  ['android.permission.CAMERA','相机','拍照与视频通话',true,'设备'],
+  ['android.permission.RECORD_AUDIO','麦克风','录音与语音采集',true,'设备'],
+  ['android.permission.VIBRATE','震动','触觉反馈',false,'设备'],
+  ['android.permission.WAKE_LOCK','唤醒锁','后台保持运行',false,'设备'],
+  ['android.permission.SYSTEM_ALERT_WINDOW','悬浮窗','显示在其他应用上层',false,'设备'],
+  ['android.permission.ACCESS_FINE_LOCATION','精确定位','GPS 定位',true,'位置'],
+  ['android.permission.ACCESS_COARSE_LOCATION','粗略定位','基站 / Wi-Fi 定位',true,'位置'],
+  ['android.permission.READ_EXTERNAL_STORAGE','读取存储','Android 12 及以下',true,'存储'],
+  ['android.permission.WRITE_EXTERNAL_STORAGE','写入存储','Android 9 及以下',true,'存储'],
+  ['android.permission.READ_MEDIA_IMAGES','读取图片','Android 13+',true,'存储'],
+  ['android.permission.POST_NOTIFICATIONS','通知','Android 13+ 通知',true,'通知'],
+  ['android.permission.BLUETOOTH','蓝牙','传统蓝牙',false,'蓝牙'],
+  ['android.permission.BLUETOOTH_CONNECT','蓝牙连接','Android 12+',true,'蓝牙']
+];
+const PERM_GROUPS = ['网络','设备','位置','存储','通知','蓝牙'];
+
+const state = {
+  appName:'我的应用', packageName:'com.example.myapp', versionName:'1.0.0', versionCode:1,
+  minSdk:21, darkTheme:false, allowBackup:true, debuggable:false, certName:'WebAPK Builder',
+  sourceMode:'file', entry:'index.html', siteUrl:'',
+  files:[], code:'', iconPng:null,
+  iconFit:'crop', iconBgColor:'#3366FF', iconTextColor:'#FFFFFF', customPermissions:[],
+  orientation:0, fullscreen:false, showProgress:true, splash:false, keepScreenOn:false, lightStatusBar:false,
+  statusBarColor:'#2563EB', backgroundColor:'#FFFFFF', progressColor:'#3B82F6',
+  splashColor:'#FFFFFF', splashText:'', splashTextColor:'#1E293B', backButton:'exit', textZoom:100,
+  javascript:true, domStorage:true, fileAccess:true, universalFileAccess:true, grantWebPermissions:true,
+  zoom:false, wideViewport:false, clearCache:false, ignoreSslErrors:false, allowExternalLinks:true,
+  userAgent:'', permissions:['android.permission.INTERNET']
+};
+
+const BOOLS = ['allowBackup','debuggable','fullscreen','showProgress','splash','keepScreenOn','lightStatusBar',
+  'javascript','domStorage','fileAccess','universalFileAccess','grantWebPermissions','zoom',
+  'wideViewport','clearCache','ignoreSslErrors','allowExternalLinks'];
+const TEXTS = ['appName','packageName','versionName','versionCode','minSdk','certName','entry','siteUrl',
+  'orientation','statusBarColor','backgroundColor','progressColor','splashColor','splashText',
+  'splashTextColor','backButton','textZoom','userAgent'];
+
+function fmtSize(n){ return n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(2) + ' MB'; }
+function safeFileName(s){ return (s || 'app').replace(/[\\/:*?"<>|\r\n]+/g,'_').trim().slice(0,60) || 'app'; }
+function validPackage(p){ return /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(p); }
+function validColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
+function log(msg, kind){
+  const d=document.createElement('div');
+  const now=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  d.innerHTML='<span class="t">['+now+']</span> <span class="'+(kind||'')+'">'+msg.replace(/</g,'&lt;')+'</span>';
+  $('log').appendChild(d); $('log').scrollTop=$('log').scrollHeight;
+}
+function setStatus(msg, kind){ const s=$('status'); s.textContent=msg; s.className='status'+(kind?' '+kind:''); }
+function setProgress(pct){ $('progress').classList.add('on'); $('progressBar').style.width=pct+'%'; }
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+/* ---------- UI binding ---------- */
+$('tabs').addEventListener('click', e=>{
+  const b=e.target.closest('.tab'); if(!b) return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.tab-page').forEach(x=>x.classList.toggle('active',x.dataset.page===b.dataset.tab));
+});
+for(const id of TEXTS){
+  const el=$(id);
+  el.addEventListener('input',()=>{
+    state[id] = (id==='minSdk'||id==='versionCode'||id==='orientation'||id==='textZoom') ? Number(el.value)||0 : el.value;
+    if(id==='versionCode') state.versionCode=Math.max(1,parseInt(el.value,10)||1);
+    if(id==='textZoom') state.textZoom=Math.min(300,Math.max(50,parseInt(el.value,10)||100));
+    if(id==='appName' && !$('packageName').dataset.edited){ /* keep manual package stable */ }
+    if(id==='packageName') el.dataset.edited='1';
+    if(id.endsWith('Color')){
+      const pick=$(id+'Pick'); if(pick && validColor(state[id])) pick.value=state[id];
+    }
+    validate(); refresh();
+  });
+  if(id==='minSdk') el.addEventListener('change',()=>{state.minSdk=Number(el.value);refresh();});
+  if(id==='orientation'||id==='backButton') el.addEventListener('change',()=>{state[id]=id==='orientation'?Number(el.value):el.value;refresh();});
+}
+for(const id of BOOLS){
+  $(id).addEventListener('change',()=>{ state[id]=$(id).checked; refresh(); });
+}
+for(const id of ['statusBarColor','backgroundColor','progressColor','splashColor','splashTextColor']){
+  $(id+'Pick').addEventListener('input',()=>{ state[id]=$(id+'Pick').value; $(id).value=state[id]; refresh(); });
+}
+
+/* content source switch */
+$('sourceSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  state.sourceMode=b.dataset.mode;
+  document.querySelectorAll('#sourceSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  ['demo','file','code','url'].forEach(m=>$('pane-'+m).style.display=m===state.sourceMode?'':'none');
+  refresh();
+});
+$('codeArea').addEventListener('input',()=>{state.code=$('codeArea').value;refresh();});
+
+/* permissions management */
+function allPermissions(){ return [...new Set([...state.permissions, ...state.customPermissions])]; }
+function renderPermGroups(){
+  const kw=($('permSearch').value||'').trim().toLowerCase();
+  const box=$('permGroups'); box.innerHTML='';
+  let count=0;
+  for(const g of PERM_GROUPS){
+    const items=PERMS.filter(p=>p[4]===g && (!kw || (p[0]+' '+p[1]+' '+p[2]+' '+g).toLowerCase().includes(kw)));
+    if(!items.length) continue;
+    count+=items.length;
+    const wrap=document.createElement('div'); wrap.className='perm-group';
+    wrap.innerHTML='<div class="perm-group-title">'+g+'</div><div class="perm-grid"></div>';
+    const grid=wrap.querySelector('.perm-grid');
+    items.forEach(([name,label,desc,danger])=>{
+      const el=document.createElement('label'); el.className='perm';
+      el.innerHTML='<input type="checkbox" value="'+name+'"'+(state.permissions.includes(name)?' checked':'')+'>'+
+        '<div style="min-width:0"><b>'+label+'</b><small>'+name.replace('android.permission.','')+' · '+desc+'</small></div>'+
+        '<span class="tag'+(danger?'':' safe')+'">'+(danger?'运行时':'普通')+'</span>';
+      grid.appendChild(el);
+    });
+    box.appendChild(wrap);
+  }
+  if(!count) box.innerHTML='<div class="empty-hint">未找到匹配的权限</div>';
+}
+function renderSelectedPerms(){
+  const box=$('selectedPerms'); box.innerHTML='';
+  const all=allPermissions();
+  if(!all.length){ box.innerHTML='<div class="empty-hint">当前未启用任何权限</div>'; return; }
+  all.forEach(p=>{
+    const known=PERMS.find(x=>x[0]===p);
+    const chip=document.createElement('span'); chip.className='chip'+(known?'':' custom');
+    chip.innerHTML=escapeHtml(p)+' <button title="移除权限">✕</button>';
+    chip.querySelector('button').onclick=()=>{
+      state.permissions=state.permissions.filter(x=>x!==p);
+      state.customPermissions=state.customPermissions.filter(x=>x!==p);
+      syncPermUI(); refresh();
+    };
+    box.appendChild(chip);
+  });
+}
+function syncPermUI(){ renderPermGroups(); renderSelectedPerms(); }
+$('permGroups').addEventListener('change',e=>{
+  const inp=e.target; if(inp.tagName!=='INPUT'||inp.type!=='checkbox') return;
+  if(inp.checked){ if(!state.permissions.includes(inp.value)) state.permissions.push(inp.value); }
+  else state.permissions=state.permissions.filter(x=>x!==inp.value);
+  syncPermUI(); refresh();
+});
+$('permSearch').addEventListener('input',renderPermGroups);
+$('permSelectAll').addEventListener('click',()=>{state.permissions=PERMS.map(p=>p[0]);syncPermUI();refresh();});
+$('permClear').addEventListener('click',()=>{state.permissions=[];state.customPermissions=[];syncPermUI();refresh();});
+function addCustomPerm(){
+  const inp=$('customPerm'); const v=inp.value.trim();
+  if(!v) return;
+  if(!/^[a-zA-Z][a-zA-Z0-9_.]*\.[a-zA-Z0-9_]+$/.test(v)){ toast('权限格式应为 com.example.permission.NAME'); inp.classList.add('invalid'); return; }
+  inp.classList.remove('invalid');
+  if(!allPermissions().includes(v)){ state.customPermissions.push(v); toast('已添加自定义权限'); }
+  inp.value=''; syncPermUI(); refresh();
+}
+$('addPermBtn').addEventListener('click',addCustomPerm);
+$('customPerm').addEventListener('keydown',e=>{if(e.key==='Enter')addCustomPerm();});
+
+/* files */
+function normPath(name){
+  let p=String(name||'').replace(/\\/g,'/').replace(/^\/+/,'');
+  p=p.split('/').filter(x=>x && x!=='.' && x!=='..').join('/');
+  if(!p || p.startsWith('META-INF/') || p==='AndroidManifest.xml' || p==='classes.dex' || p==='resources.arsc') return null;
+  return p.startsWith('assets/') ? p : 'assets/'+p;
+}
+function addFiles(list){
+  let added=0;
+  for(const f of list){
+    const rel = f.webkitRelativePath && f.webkitRelativePath.includes('/')
+      ? f.webkitRelativePath.replace(/^[^/]+\//,'')
+      : f.name;
+    const path=normPath(rel); if(!path) continue;
+    const item={ name:path, size:f.size, getFile:()=>f };
+    const idx=state.files.findIndex(x=>x.name===path);
+    if(idx>=0) state.files[idx]=item; else state.files.push(item);
+    added++;
+    if(path.toLowerCase().endsWith('.html') && !state.files.some(x=>x.name==='assets/'+state.entry)){
+      state.entry=f.name; $('entry').value=f.name;
+    }
+  }
+  if(added){ state.sourceMode='file'; syncSourceUI(); toast('已添加 '+added+' 个文件'); }
+  renderFiles(); refresh();
+}
+function renderFiles(){
+  const box=$('fileList'); box.innerHTML='';
+  state.files.forEach((f,i)=>{
+    const d=document.createElement('div'); d.className='file-item';
+    d.innerHTML='<span class="fn" title="'+f.name+'">'+f.name+'</span><span class="fs">'+fmtSize(f.size)+'</span>';
+    const del=document.createElement('button'); del.className='mini-btn'; del.textContent='✕';
+    del.onclick=()=>{state.files.splice(i,1);renderFiles();refresh();};
+    d.appendChild(del); box.appendChild(d);
+  });
+  if(!state.files.length) box.innerHTML='<div style="font-size:12px;color:var(--soft);padding:6px 2px">尚未选择文件，将使用内置示例页面</div>';
+}
+$('dropZone').addEventListener('click',()=>$('fileInput').click());
+$('fileInput').addEventListener('change',e=>{ addFiles(e.target.files); e.target.value=''; });
+const dz=$('dropZone');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over');}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over');}));
+dz.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+$('clearFiles').addEventListener('click',()=>{state.files=[];renderFiles();refresh();});
+function syncSourceUI(){
+  document.querySelectorAll('#sourceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.mode===state.sourceMode));
+  ['demo','file','code','url'].forEach(m=>$('pane-'+m).style.display=m===state.sourceMode?'':'none');
+}
+
+/* icon customization */
+let iconObjUrl=null;
+function setIconPreview(){
+  if(iconObjUrl) URL.revokeObjectURL(iconObjUrl);
+  const src = state.iconPng
+    ? (iconObjUrl=URL.createObjectURL(new Blob([state.iconPng],{type:'image/png'})))
+    : 'data:image/png;base64,'+TEMPLATE_ICON;
+  ['iconPreview','iconMockImg','phoneIcon'].forEach(id=>$(id).src=src);
+  $('iconMockName').textContent=state.appName||'我的应用';
+}
+async function renderIconCanvas(draw){
+  const cv=document.createElement('canvas'); cv.width=cv.height=512;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle=validColor(state.iconBgColor)?state.iconBgColor:'#3366FF';
+  ctx.fillRect(0,0,512,512);
+  await draw(ctx);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  state.iconPng=new Uint8Array(await blob.arrayBuffer());
+  setIconPreview(); refresh();
+}
+$('iconFit').addEventListener('change',()=>{state.iconFit=$('iconFit').value;});
+$('iconBgColor').addEventListener('input',()=>{state.iconBgColor=$('iconBgColor').value;$('iconBgColorPick').value=state.iconBgColor;});
+$('iconBgColorPick').addEventListener('input',()=>{state.iconBgColor=$('iconBgColorPick').value;$('iconBgColor').value=state.iconBgColor;});
+$('iconTextColor').addEventListener('input',()=>{state.iconTextColor=$('iconTextColor').value;$('iconTextColorPick').value=state.iconTextColor;});
+$('iconTextColorPick').addEventListener('input',()=>{state.iconTextColor=$('iconTextColorPick').value;$('iconTextColor').value=state.iconTextColor;});
+$('iconBtn').addEventListener('click',()=>$('iconInput').click());
+$('iconReset').addEventListener('click',()=>{state.iconPng=null;setIconPreview();refresh();toast('已恢复默认图标');});
+$('iconInput').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const img=await createImageBitmap(f);
+    await renderIconCanvas(ctx=>{
+      if(state.iconFit==='contain'){
+        const s=Math.min(512/img.width,512/img.height)*0.82;
+        const w=img.width*s, h=img.height*s;
+        ctx.drawImage(img,(512-w)/2,(512-h)/2,w,h);
+      }else{
+        const s=Math.max(512/img.width,512/img.height);
+        const w=img.width*s, h=img.height*s;
+        ctx.drawImage(img,(512-w)/2,(512-h)/2,w,h);
+      }
+    });
+    toast('图标已生成：512×512 PNG（'+(state.iconFit==='crop'?'居中裁剪':'适应留白')+'）');
+  }catch(err){ toast('图片处理失败：'+err.message); }
+});
+$('genTextIcon').addEventListener('click',()=>{
+  const text=($('iconText').value||'').trim();
+  if(!text){ toast('请输入 1–2 个字符'); return; }
+  renderIconCanvas(ctx=>{
+    ctx.fillStyle=validColor(state.iconTextColor)?state.iconTextColor:'#FFFFFF';
+    ctx.font='bold '+(text.length>1?200:280)+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(text,256,272);
+  }).then(()=>toast('已按文字生成应用图标'));
+});
+
+/* validation */
+function validate(){
+  const okPkg=validPackage(state.packageName);
+  $('packageName').classList.toggle('invalid',!okPkg);
+  const okName=!!state.appName.trim();
+  $('appName').classList.toggle('invalid',!okName);
+  const okUrl=state.sourceMode!=='url' || /^https?:\/\/.+/i.test(state.siteUrl.trim());
+  $('siteUrl').classList.toggle('invalid',!okUrl);
+  const colorKeys=['statusBarColor','backgroundColor','progressColor','splashColor','splashTextColor','iconBgColor','iconTextColor'];
+  const okColor=colorKeys.every(k=>validColor(state[k]));
+  colorKeys.forEach(k=>$(k).classList.toggle('invalid',!validColor(state[k])));
+  return okPkg && okName && okUrl && okColor;
+}
+
+/* config & preview */
+async function getAssets(){
+  const out=[];
+  if(state.sourceMode==='file' && state.files.length){
+    const entry='assets/'+String(state.entry||'index.html').replace(/^\/+/,'');
+    let found=false;
+    for(const f of state.files){
+      const data=new Uint8Array(await f.getFile().arrayBuffer());
+      out.push([f.name,data]);
+      if(f.name===entry) found=true;
+    }
+    if(!found) out.push([entry,utf8(DEMO_HTML)]);
+    return {entry, files:out};
+  }
+  if(state.sourceMode==='code') return {entry:'assets/index.html',files:[['assets/index.html',utf8(state.code||DEMO_HTML)]]};
+  if(state.sourceMode==='url') return {entry:'assets/index.html',files:[['assets/index.html',utf8('<!doctype html><meta charset="utf-8"><title>'+escapeHtml(state.appName)+'</title><body style="font-family:sans-serif;padding:24px;color:#475569"><h3>正在跳转…</h3><p><a href="'+escapeHtml(state.siteUrl)+'">'+escapeHtml(state.siteUrl)+'</a></p></body>')]]};
+  return {entry:'assets/index.html',files:[['assets/index.html',utf8(DEMO_HTML)]]};
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function getAppConfig(entry){
+  return {
+    url: state.sourceMode==='url' ? state.siteUrl.trim() : '',
+    entry: entry.replace(/^assets\//,''),
+    javascript:state.javascript, domStorage:state.domStorage, fileAccess:state.fileAccess,
+    universalFileAccess:state.universalFileAccess, grantWebPermissions:state.grantWebPermissions,
+    zoom:state.zoom, wideViewport:state.wideViewport, overviewMode:state.wideViewport,
+    clearCache:state.clearCache, ignoreSslErrors:state.ignoreSslErrors, allowExternalLinks:state.allowExternalLinks,
+    fullscreen:state.fullscreen, darkTheme:state.darkTheme, statusBarColor:state.statusBarColor,
+    lightStatusBar:state.lightStatusBar, backgroundColor:state.backgroundColor,
+    showProgress:state.showProgress, progressColor:state.progressColor,
+    splash:state.splash, splashColor:state.splashColor, splashText:state.splashText,
+    splashTextColor:state.splashTextColor, orientation:state.orientation,
+    backButton:state.backButton, keepScreenOn:state.keepScreenOn, textZoom:state.textZoom,
+    userAgent:state.userAgent,
+    runtimePermissions:PERMS.filter(p=>p[3] && state.permissions.includes(p[0])).map(p=>p[0])
+  };
+}
+function getManifestCfg(){
+  return {
+    appName:state.appName.trim(), packageName:state.packageName.trim(),
+    versionName:state.versionName.trim()||'1.0.0', versionCode:state.versionCode,
+    minSdk:state.minSdk, targetSdk:28, darkTheme:state.darkTheme,
+    allowBackup:state.allowBackup, debuggable:state.debuggable,
+    permissions:allPermissions(),
+    manifestOrientation:state.orientation>0?state.orientation:-1
+  };
+}
+
+let previewTimer=null;
+function refresh(){
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(()=>{
+    $('phoneTitle').textContent=state.appName||'我的应用';
+    $('iconMockName').textContent=state.appName||'我的应用';
+    const status=$('phoneStatus');
+    status.style.background=state.fullscreen?'transparent':state.statusBarColor;
+    status.style.color=state.fullscreen?'#fff':(state.lightStatusBar?'#1e293b':'#fff');
+    $('phoneAppbar').style.display=state.fullscreen?'none':'flex';
+    $('phoneScreen').style.background=state.backgroundColor;
+    const frame=$('previewFrame');
+    if(state.sourceMode==='url'){
+      const u=state.siteUrl.trim();
+      frame.srcdoc='<div class="url-note">在线网址模式<br>APK 启动后将直接加载：<code>'+escapeHtml(u||'未填写网址')+'</code><br><br>浏览器预览受目标站点 X-Frame-Options 限制，此处不嵌入远程页面。</div>';
+    }else if(state.sourceMode==='code'){
+      frame.srcdoc=state.code||DEMO_HTML;
+    }else if(state.sourceMode==='file' && state.files.length){
+      const entry=state.files.find(f=>f.name==='assets/'+state.entry);
+      if(entry){
+        entry.getFile().text().then(t=>{frame.srcdoc=t;}).catch(()=>{frame.srcdoc=DEMO_HTML;});
+      } else frame.srcdoc=DEMO_HTML;
+    } else frame.srcdoc=DEMO_HTML;
+    $('sumPkg').textContent=state.packageName||'—';
+    $('sumVer').textContent=(state.versionName||'1.0')+' ('+state.versionCode+')';
+    $('sumRes').textContent=allPermissions().length+' 权限 / '+(state.files.length||1)+' 文件';
+  },120);
+}
+
+/* ---------- download & builders ---------- */
+function download(data,name,mime){
+  const blob=new Blob([data],{type:mime||'application/octet-stream'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
+}
+function textManifestXml(){
+  const c=getManifestCfg();
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const ori=c.manifestOrientation>0?'\n            android:screenOrientation="'+['','portrait','landscape','sensorPortrait','sensorLandscape','sensor'][c.manifestOrientation]+'"':'';
+  return `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${esc(c.packageName)}"
+    android:versionCode="${c.versionCode}"
+    android:versionName="${esc(c.versionName)}">
+    <uses-sdk android:minSdkVersion="${c.minSdk}" android:targetSdkVersion="28" />
+${c.permissions.map(p=>'    <uses-permission android:name="'+esc(p)+'" />').join('\n')}
+    <application
+        android:allowBackup="${c.allowBackup}"
+        android:icon="@drawable/ic_launcher"
+        android:label="${esc(c.appName)}"
+        android:theme="@style/${c.darkTheme?'AppTheme.Dark':'AppTheme'}"
+        android:usesCleartextTraffic="true"
+        android:supportsRtl="true"
+        android:debuggable="${c.debuggable}">
+        <activity
+            android:name="com.webapk.shell.MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"${ori}>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+`;
+}
+
+async function buildApk(){
+  if(!validate()){ setStatus('请检查标红的输入项（包名 / 应用名 / 网址 / 颜色）','err'); toast('配置有误，请检查标红项'); return; }
+  const btn=$('buildBtn'); btn.disabled=true; $('log').innerHTML='';
+  try{
+    setProgress(8); setStatus('正在生成二进制 AndroidManifest.xml…');
+    log('开始构建：'+state.appName+' ('+state.packageName+')');
+    const assets=await getAssets();
+    const cfg=getAppConfig(assets.entry);
+    const files=[...assets.files,['assets/app-config.json',utf8(JSON.stringify(cfg,null,2))]];
+    await sleep(30);
+
+    setProgress(28); setStatus('正在组装 APK 资源与 DEX…');
+    log('打包 '+files.length+' 个 assets 文件，图标 '+(state.iconPng?fmtSize(state.iconPng.length):'默认')+'，壳 DEX '+fmtSize(unb64(TEMPLATE_DEX).length));
+    const entries=[
+      {name:'AndroidManifest.xml',data:C.buildManifest(getManifestCfg()),align4:true},
+      ...files.map(([name,data])=>({name,data,align4:false})),
+      {name:'resources.arsc',data:unb64(TEMPLATE_ARSC),align4:true},
+      {name:'classes.dex',data:unb64(TEMPLATE_DEX),align4:true},
+      {name:'res/drawable/ic_launcher.png',data:state.iconPng||unb64(TEMPLATE_ICON),align4:true}
+    ];
+    await sleep(30);
+
+    setProgress(52); setStatus('正在生成 RSA-2048 自签证书…');
+    log('生成签名证书 CN='+(state.certName||'WebAPK Builder')+'（SHA-256 / RSASSA-PKCS1-v1_5）');
+    await sleep(30);
+
+    setProgress(74); setStatus('正在执行 v1 (JAR) 签名…');
+    const sig=await C.signEntries(entries,{commonName:state.certName||'WebAPK Builder'});
+    log('签名完成，摘要：'+sig[0].data.length+' B MANIFEST.MF / '+sig[1].data.length+' B CERT.SF');
+    setProgress(92); setStatus('正在输出 APK 文件…');
+    const apk=C.buildZip([...entries,...sig]);
+    await sleep(40);
+    const name=safeFileName(state.appName)+'-'+(state.versionName||'1.0')+'.apk';
+    download(apk,name,'application/vnd.android.package-archive');
+    setProgress(100);
+    setStatus('✓ 已生成 '+name+'（'+fmtSize(apk.length)+'），可直接安装到 Android 设备','ok');
+    log('✓ 生成完毕：'+name+' · '+fmtSize(apk.length),'good');
+    toast('APK 已生成并开始下载');
+  }catch(err){
+    console.error(err);
+    setStatus('生成失败：'+err.message,'err');
+    log('✕ 错误：'+err.stack||err.message,'bad');
+    toast('生成失败：'+err.message);
+  }finally{ btn.disabled=false; setTimeout(()=>$('progress').classList.remove('on'),1800); }
+}
+
+async function exportProject(){
+  if(!validate()){ toast('请先修正配置错误'); return; }
+  try{
+    const assets=await getAssets();
+    const cfg=getAppConfig(assets.entry);
+    const icon=state.iconPng||unb64(TEMPLATE_ICON);
+    const entries=[
+      ['README.md',utf8('# '+state.appName+' — Android Studio 工程\n\n由 HTML → APK 打包器导出。\n\n## 构建方式\n1. 用 Android Studio 打开本目录（或命令行执行 `gradle assembleDebug`）。\n2. 生成的 APK 位于 `app/build/outputs/apk/debug/`。\n3. 应用配置位于 `app/src/main/assets/app-config.json`，HTML 资源位于 `app/src/main/assets/`。\n4. 正式上架请使用自有 keystore 重新签名，并按需提升 targetSdkVersion 后升级为 v2/v3 签名。\n')],
+      ['settings.gradle',utf8('pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\nrootProject.name = "WebAPK"\ninclude ":app"\n')],
+      ['build.gradle',utf8('plugins { id "com.android.application" version "8.5.2" apply false }\n')],
+      ['gradle.properties',utf8('org.gradle.jvmargs=-Xmx2048m\nandroid.useAndroidX=false\n')],
+      ['app/build.gradle',utf8('plugins { id "com.android.application" }\nandroid {\n    namespace "'+state.packageName+'"\n    compileSdk 34\n    defaultConfig {\n        applicationId "'+state.packageName+'"\n        minSdk '+state.minSdk+'\n        targetSdk 28\n        versionCode '+state.versionCode+'\n        versionName "'+state.versionName+'"\n    }\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_1_8\n        targetCompatibility JavaVersion.VERSION_1_8\n    }\n}\n')],
+      ['app/src/main/AndroidManifest.xml',utf8(textManifestXml())],
+      ['app/src/main/java/com/webapk/shell/MainActivity.java',utf8(SHELL_JAVA)],
+      ['app/src/main/res/drawable/ic_launcher.png',icon],
+      ['app/src/main/res/values/styles.xml',utf8('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">\n        <item name="android:windowBackground">#FFFFFF</item>\n        <item name="android:colorAccent">#3B82F6</item>\n    </style>\n    <style name="AppTheme.Dark" parent="@android:style/Theme.Material.NoActionBar">\n        <item name="android:windowBackground">#12151C</item>\n        <item name="android:colorAccent">#60A5FA</item>\n    </style>\n</resources>\n')],
+      ['app/src/main/assets/app-config.json',utf8(JSON.stringify(cfg,null,2))],
+      ...assets.files.map(([name,data])=>['app/src/main/'+name,data])
+    ].map(([name,data])=>({name,data,align4:false}));
+    const zip=C.buildZip(entries);
+    download(zip,safeFileName(state.appName)+'-android-studio.zip','application/zip');
+    log('✓ 已导出 Android Studio 工程 ('+fmtSize(zip.length)+')','good'); toast('工程 ZIP 已下载');
+  }catch(err){ toast('导出失败：'+err.message); }
+}
+
+async function exportPwa(){
+  if(!validate()){ toast('请先修正配置错误'); return; }
+  try{
+    const assets=await getAssets();
+    const htmlEntry=assets.files.find(([n])=>n===assets.entry);
+    let html=htmlEntry?new TextDecoder().decode(htmlEntry[1]):DEMO_HTML;
+    const icon=b64(state.iconPng||unb64(TEMPLATE_ICON));
+    const manifest={name:state.appName,short_name:state.appName,start_url:'./index.html',display:state.fullscreen?'fullscreen':'standalone',
+      background_color:state.backgroundColor,theme_color:state.statusBarColor,
+      icons:[{src:'./icon.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
+    const sw='self.addEventListener("install",e=>self.skipWaiting());\nself.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));\nself.addEventListener("fetch",e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const c=res.clone();caches.open("webapk-v1").then(k=>k.put(e.request,c));return res;}).catch(()=>caches.match("./index.html"))));});\n';
+    const inject='<link rel="manifest" href="./manifest.json"><meta name="theme-color" content="'+state.statusBarColor+'"><link rel="icon" href="./icon.png">';
+    html=html.replace(/<\/head>/i,inject+'</head>') || (inject+html);
+    const entries=[
+      ['index.html',utf8(html)],['manifest.json',utf8(JSON.stringify(manifest,null,2))],
+      ['sw.js',utf8(sw)],['icon.png',state.iconPng||unb64(TEMPLATE_ICON)],
+      ...assets.files.filter(([n])=>n!==assets.entry).map(([n,data])=>[n.replace(/^assets\//,''),data])
+    ].map(([name,data])=>({name,data,align4:false}));
+    const zip=C.buildZip(entries);
+    download(zip,safeFileName(state.appName)+'-pwa.zip','application/zip');
+    log('✓ 已导出 PWA 安装包 ('+fmtSize(zip.length)+')','good'); toast('PWA 安装包已下载');
+  }catch(err){ toast('导出失败：'+err.message); }
+}
+
+function exportConfig(){
+  const cfg={_format:'webapk-builder-config',_version:2,settings:state,permissions:allPermissions()};
+  download(utf8(JSON.stringify(cfg,null,2)),safeFileName(state.appName)+'-config.json','application/json');
+  toast('配置已导出');
+}
+$('importConfig').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const obj=JSON.parse(await f.text());
+    const s=obj.settings||obj;
+    for(const k of Object.keys(state)){
+      if(k==='files'||k==='iconPng'||k==='permissions'||k==='customPermissions') continue;
+      if(s[k]!==undefined) state[k]=s[k];
+    }
+    const known=new Set(PERMS.map(p=>p[0]));
+    const raw=Array.isArray(obj.permissions)?obj.permissions:(Array.isArray(s.permissions)?s.permissions:[]);
+    state.permissions=raw.filter(p=>known.has(p));
+    const customs=Array.isArray(s.customPermissions)?s.customPermissions.slice():[];
+    state.customPermissions=[...new Set([...raw.filter(p=>!known.has(p)),...customs])];
+    for(const id of TEXTS){ if($(id)) $(id).value=state[id]; }
+    for(const id of BOOLS){ if($(id)) $(id).checked=!!state[id]; }
+    for(const id of ['statusBarColor','backgroundColor','progressColor','splashColor','splashTextColor','iconBgColor','iconTextColor']){
+      if($(id+'Pick')) $(id+'Pick').value=validColor(state[id])?state[id]:'#000000';
+    }
+    $('iconFit').value=state.iconFit||'crop';
+    $('codeArea').value=state.code||'';
+    syncSourceUI(); syncPermUI(); setIconPreview(); renderFiles(); validate(); refresh(); toast('配置已导入');
+  }catch(err){ toast('导入失败：'+err.message); }
+});
+
+/* ---------- init ---------- */
+$('buildBtn').addEventListener('click',buildApk);
+$('exportProject').addEventListener('click',exportProject);
+$('exportPwa').addEventListener('click',exportPwa);
+$('exportConfig').addEventListener('click',exportConfig);
+$('importConfigBtn').addEventListener('click',()=>$('importConfig').click());
+
+for(const id of TEXTS){ if($(id)) $(id).value=state[id]; }
+for(const id of BOOLS){ if($(id)) $(id).checked=!!state[id]; }
+for(const id of ['statusBarColor','backgroundColor','progressColor','splashColor','splashTextColor','iconBgColor','iconTextColor']){ $(id+'Pick').value=state[id]; }
+$('codeArea').value=DEMO_HTML;
+syncPermUI(); setIconPreview(); renderFiles(); validate(); refresh();
+log('就绪 · 浅色直角界面 · 自定义图标 / 权限管理 / 本地签名已内嵌，可完全离线运行');
+})();
+</script>
+</body>
+</html>
